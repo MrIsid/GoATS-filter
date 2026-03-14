@@ -77,8 +77,8 @@ int structureFilterLogic(int64_t seed, SeedInfo* seed_info, Filter* filter) {
 			}
 		}
 
-		if (filter->check_rp_loot) {
-			if (!portal_loot(seed, seed_info, filter->rp_loot)) {
+		if (filter->check_rp_loot && filter->mc_version < MC_1_18) {
+			if (!portal_loot(seed, seed_info, filter->rp_loot, filter->mc_version)) {
 				return 0;
 			}
 		}
@@ -89,7 +89,8 @@ int structureFilterLogic(int64_t seed, SeedInfo* seed_info, Filter* filter) {
 			return 0;
 		}
 
-		if (filter->check_bt_loot) {
+		// Pre-1.18: loot depends only on lower48 (Java LCG), check here for speed
+		if (filter->check_bt_loot && filter->mc_version < MC_1_18) {
 			if (!buried_treasure_loot(seed, seed_info, filter->bt_minimum, filter->bt_loot, filter->mc_version)) {
 				return 0;
 			}
@@ -99,18 +100,6 @@ int structureFilterLogic(int64_t seed, SeedInfo* seed_info, Filter* filter) {
 	if (filter->SHIPWRECK) {
 		if (!shipwreck_pos(seed, seed_info, filter->ship_range, filter->ship_quadrants, filter->mc_version)) {
 			return 0;
-		}
-
-		if (filter->ship_types != 0b111) {
-			if (!shipwreck_type(seed, seed_info, filter->ship_types)) {
-				return 0;
-			}
-		}
-
-		if (filter->check_ship_loot) {
-			if(!shipwreck_loot(seed, seed_info, filter->ship_loot, filter->mc_version)) {
-				return 0;
-			}
 		}
 	}
 
@@ -125,7 +114,7 @@ int structureFilterLogic(int64_t seed, SeedInfo* seed_info, Filter* filter) {
 			return 0;
 		}
 
-		if (filter->check_dt_loot) {
+		if (filter->check_dt_loot && filter->mc_version < MC_1_18) {
 			if (!desert_temple_loot(seed, seed_info, filter->dt_loot, filter->mc_version)) {
 				return 0;
 			}
@@ -134,12 +123,6 @@ int structureFilterLogic(int64_t seed, SeedInfo* seed_info, Filter* filter) {
 
 	if (filter->MAGMA_RAVINE) {
 		if (!magma_ravine(seed, filter->ravine_range, filter->ravine_quadrants, seed_info)) {
-			return 0;
-		}
-	}
-
-	if (filter->END_TOWERS) {
-		if (!zero_cycle_towers(seed, filter->mc_version, filter->zero_direction, filter->zero_towers)) {
 			return 0;
 		}
 	}
@@ -154,6 +137,37 @@ int structureFilterLogic(int64_t seed, SeedInfo* seed_info, Filter* filter) {
 }
 
 int biomeFilterLogic(int64_t seed, SeedInfo* seed_info, Filter* filter, Generator *world_gen) {
+
+	if (filter->END_TOWERS) {
+		if (!zero_cycle_towers(seed, filter->mc_version, filter->zero_direction, filter->zero_towers)) {
+			return 0;
+		}
+	}
+
+	// 1.18+ loot checks run BEFORE the expensive applySeed — they only need
+	// the seed and positions already stored in seed_info, not the generator.
+	if (filter->mc_version >= MC_1_18) {
+		if (filter->BURIED_TREASURE && filter->check_bt_loot) {
+			if (!buried_treasure_loot(seed, seed_info, filter->bt_minimum, filter->bt_loot, filter->mc_version)) {
+				return 0;
+			}
+		}
+		if (filter->RUINED_PORTAL && filter->check_rp_loot) {
+			if (!portal_loot(seed, seed_info, filter->rp_loot, filter->mc_version)) {
+				return 0;
+			}
+		}
+		if (filter->DESERT_TEMPLE && filter->check_dt_loot) {
+			if (!desert_temple_loot(seed, seed_info, filter->dt_loot, filter->mc_version)) {
+				return 0;
+			}
+		}
+		if (filter->SHIPWRECK && filter->check_ship_loot) {
+			if (!shipwreck_loot(seed, seed_info, filter->ship_loot, filter->mc_version)) {
+				return 0;
+			}
+		}
+	}
 
 	applySeed(world_gen, DIM_OVERWORLD, seed);
 
@@ -186,15 +200,39 @@ int biomeFilterLogic(int64_t seed, SeedInfo* seed_info, Filter* filter, Generato
 		if (!portal_biome(seed, seed_info, filter->mc_version, world_gen)) {
 			return 0;
 		}
+
+		if (filter->check_rp_loot && filter->mc_version < MC_1_18) {
+			if (!portal_loot(seed, seed_info, filter->rp_loot, filter->mc_version)) {
+				return 0;
+			}
+		}
 	}
 
 	if (filter->BURIED_TREASURE) {
 		if (!bt_biome(seed, seed_info, filter->bt_range, filter->bt_minimum, filter->bt_maximum, filter->mc_version, world_gen)) {
 			return 0;
 		}
+
+		if (filter->check_bt_loot && filter->mc_version < MC_1_18) {
+			if (!buried_treasure_loot(seed, seed_info, filter->bt_minimum, filter->bt_loot, filter->mc_version)) {
+				return 0;
+			}
+		}
 	}
 
 	if (filter->SHIPWRECK) {
+		if (filter->ship_types != 0b111) {
+			if (!shipwreck_type(seed, seed_info, filter->ship_types)) {
+				return 0;
+			}
+		}
+
+		if (filter->check_ship_loot && filter->mc_version < MC_1_18) {
+			if (!shipwreck_loot(seed, seed_info, filter->ship_loot, filter->mc_version)) {
+				return 0;
+			}
+		}
+		
 		if (!shipwreck_biome(seed, seed_info, world_gen)) {
 			return 0;
 		}
@@ -209,6 +247,12 @@ int biomeFilterLogic(int64_t seed, SeedInfo* seed_info, Filter* filter, Generato
 	if (filter->DESERT_TEMPLE) {
 		if (!desert_temple_biome(seed, seed_info, world_gen)) {
 			return 0;
+		}
+
+		if (filter->check_dt_loot && filter->mc_version < MC_1_18) {
+			if (!desert_temple_loot(seed, seed_info, filter->dt_loot, filter->mc_version)) {
+				return 0;
+			}
 		}
 	}
 

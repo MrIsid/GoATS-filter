@@ -12,7 +12,7 @@ void shuffle(uint64_t *seed, int *ind, int n_ind) {
     }
 }
 
-long dist_sq(long x1, long z1, long x2, long z2) {
+int64_t dist_sq(int64_t x1, int64_t z1, int64_t x2, int64_t z2) {
 	return (x1 - x2) * (x1 - x2) + (z1 - z2) * (z1 - z2);
 }
 

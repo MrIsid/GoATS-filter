@@ -39,6 +39,14 @@ typedef struct {
 
 	Pos spawn_point;
 
+	// Loot counts for the first viable BT (filled during loot check)
+	int bt_loot_iron;
+	int bt_loot_gold;
+	int bt_loot_tnt;
+	int bt_loot_emerald;
+	int bt_loot_diamond;
+	int bt_loot_food;
+
 } SeedInfo;
 
 typedef struct {

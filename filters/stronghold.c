@@ -41,7 +41,7 @@ int fsg_stronghold_angle(int64_t lower48, SeedInfo* seed_info, int max_dist, int
 	Pos pos_sh = initFirstStronghold(&sh_iterator, mc_version, lower48);
 	
 	// Distances for each stronghold
-	long dist1, dist2, dist3;
+	int64_t dist1, dist2, dist3;
 	
 	for (int i = 0; i < 4; i++) {
 		// if this region does not have an intended fortress, skip
@@ -98,7 +98,7 @@ int fsg_stronghold_pos(int64_t seed, SeedInfo* seed_info, int max_dist, int ocea
 	StrongholdIter sh;
 	Pos _ = initFirstStronghold(&sh, mc_version, seed);
 
-	long sh_dist_sq = 0xFFFFFF;
+	int64_t sh_dist_sq = 0xFFFFFF;
 	int dist = 0;
 	Pos best_sh;
 

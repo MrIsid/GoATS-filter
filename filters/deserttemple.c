@@ -69,24 +69,34 @@ int desert_temple_loot(int64_t lower48, SeedInfo* seed_info, DTLootRequirements*
 	int viable_dts = 0;
 
 	for (int dt = 0; dt < seed_info->dt_count; dt++) {
-		int64_t finder_seed = lower48 ^ 0x5DEECE66DUL;
-
-		//1.13+
-		long carveX = nextLong(&finder_seed) | 1L;
-		long carveZ = nextLong(&finder_seed) | 1L;
-
 		Pos dt_pos = seed_info->desert_temples[dt];
-		
-		finder_seed = ((long)dt_pos.x * carveX + (long)dt_pos.z * carveZ ^ lower48) & 0xFFFFFFFFFFFFLL;
-
-		int salt = mc_version >= MC_1_16 ? 40003 : 30002;
-		finder_seed = (finder_seed + salt) ^ 0x5DEECE66DUL;
-		
 		int64_t loot_table_seeds[4];
 
-		for (int i = 0; i < 4; i++) {
-			// Fill in each loot table seed while sequentially updating finder_seed
-			loot_table_seeds[i] = (int64_t)nextLong(&finder_seed) ^ 0x5DEECE66DUL;
+		int salt = mc_version >= MC_1_16 ? 40003 : 30002;
+
+		if (mc_version >= MC_1_18) {
+			Xoroshiro xr;
+			xSetSeed(&xr, lower48);
+			int64_t carveX = xNextLongJ(&xr) | 1;
+			int64_t carveZ = xNextLongJ(&xr) | 1;
+			uint64_t popSeed = ((int64_t)dt_pos.x * carveX + (int64_t)dt_pos.z * carveZ) ^ lower48;
+
+			Xoroshiro xr2;
+			xSetSeed(&xr2, popSeed + salt);
+			for (int i = 0; i < 4; i++) {
+				loot_table_seeds[i] = xNextLongJ(&xr2) ^ 0x5DEECE66DUL;
+			}
+		} else {
+			int64_t finder_seed = lower48 ^ 0x5DEECE66DUL;
+			int64_t carveX = nextLong(&finder_seed) | 1L;
+			int64_t carveZ = nextLong(&finder_seed) | 1L;
+
+			finder_seed = ((int64_t)dt_pos.x * carveX + (int64_t)dt_pos.z * carveZ ^ lower48) & 0xFFFFFFFFFFFFLL;
+			finder_seed = (finder_seed + salt) ^ 0x5DEECE66DUL;
+
+			for (int i = 0; i < 4; i++) {
+				loot_table_seeds[i] = (int64_t)nextLong(&finder_seed) ^ 0x5DEECE66DUL;
+			}
 		}
 
 		int iron_count = 0;

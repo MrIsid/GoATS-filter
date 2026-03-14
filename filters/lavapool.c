@@ -11,10 +11,10 @@
 int potential_desert_lava(int64_t lower48, int x, int z, int* lx, int* lz) {
 	int64_t finder_seed = (lower48) ^ 0x5DEECE66DUL; // Initialize java Random
 
-	long a = nextLong(&finder_seed) | 1;
-	long b = nextLong(&finder_seed) | 1;
+	int64_t a = nextLong(&finder_seed) | 1;
+	int64_t b = nextLong(&finder_seed) | 1;
 
-	finder_seed = ((long)x * a + (long)z * b) ^ lower48;
+	finder_seed = ((int64_t)x * a + (int64_t)z * b) ^ lower48;
 	finder_seed = finder_seed & 0xFFFFFFFFFFFFLL; // population seed set?
 
 	int64_t lava_seed = (finder_seed + 10000) ^ 0x5DEECE66DUL; // salt the lava lakes
@@ -44,10 +44,10 @@ int potential_desert_lava(int64_t lower48, int x, int z, int* lx, int* lz) {
 int default_lava(int64_t lower48, int x, int z, int* lx, int* lz) {
 	int64_t finder_seed = (lower48) ^ 0x5DEECE66DUL;
 
-	long a = nextLong(&finder_seed) | 1;
-	long b = nextLong(&finder_seed) | 1;
+	int64_t a = nextLong(&finder_seed) | 1;
+	int64_t b = nextLong(&finder_seed) | 1;
 
-	finder_seed = ((long)x * a + (long)z * b) ^ lower48;
+	finder_seed = ((int64_t)x * a + (int64_t)z * b) ^ lower48;
 	finder_seed = finder_seed & 0xFFFFFFFFFFFFLL; // population seed set?
 
 	int64_t lake_seed = (finder_seed + 10000) ^ 0x5DEECE66DUL; // salt the water lakes

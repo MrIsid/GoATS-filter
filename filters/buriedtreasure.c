@@ -97,150 +97,161 @@ int bt_biome(int64_t seed, SeedInfo* seed_info, int inc_range, int bt_min, int b
 	return 0;
 }
 
+// Derive the loot table seed for a BT chest.
+// In 1.18+ the population seed uses Xoroshiro128++ for carveX/carveZ,
+// and the decoration random produces the loot table seed via xNextLongJ.
+// The loot rolling itself always uses Java LCG (RandomSource.create(lts)).
+static int64_t bt_loot_table_seed(int64_t lower48, Pos bt_pos, int mc_version) {
+	int blockX = bt_pos.x - 9;
+	int blockZ = bt_pos.z - 9;
+
+	if (mc_version >= MC_1_18) {
+		// Population seed: carveX/carveZ via Xoroshiro128++
+		Xoroshiro xr;
+		xSetSeed(&xr, lower48);
+		int64_t carveX = xNextLongJ(&xr) | 1;
+		int64_t carveZ = xNextLongJ(&xr) | 1;
+		uint64_t popSeed = ((int64_t)blockX * carveX + (int64_t)blockZ * carveZ) ^ lower48;
+
+		// Decoration salt = step * 10000 + featureIndex:
+		// 1.18-1.18.2: step=3, index=1 (mineshaft=0, bt=1) → 30001
+		// 1.19-1.19.4: step=3, index=2 (mineshaft=0, mineshaft_mesa=1, bt=2) → 30002
+		// 1.20+: step=3, index=0 (StructureSet reorganisation, bt=0) → 30000
+		uint64_t dec_salt;
+		if (mc_version >= MC_1_20)
+			dec_salt = 30000;
+		else if (mc_version >= MC_1_19_2)
+			dec_salt = 30002;
+		else
+			dec_salt = 30001;
+		uint64_t decSeed = popSeed + dec_salt;
+
+		// Loot table seed: first nextLong from the decoration Xoroshiro
+		Xoroshiro xr2;
+		xSetSeed(&xr2, decSeed);
+		int64_t lts = xNextLongJ(&xr2);
+
+		// Loot rolling uses Java LCG: setSeed(lts)
+		return lts ^ 0x5DEECE66DUL;
+	}
+
+	// Pre-1.18: Java LCG path (original logic)
+	int64_t finder_seed = lower48 ^ 0x5DEECE66DUL;
+	int64_t carveX = nextLong(&finder_seed) | 1;
+	int64_t carveZ = nextLong(&finder_seed) | 1;
+
+	finder_seed = ((int64_t)blockX * carveX + (int64_t)blockZ * carveZ) ^ lower48 & 0xFFFFFFFFFFFFLL;
+	finder_seed = (finder_seed + 30001) ^ 0x5DEECE66DUL;
+
+	return (int64_t)nextLong(&finder_seed) ^ 0x5DEECE66DUL;
+}
+
+// Roll loot from a BT chest given the LCG state after setSeed(lts).
+// Loot table is identical across all MC versions (1.13-1.20).
+static void bt_roll_loot(int64_t loot_state, int* iron, int* gold, int* tnt, int* emerald, int* diamond, int* food) {
+	*iron = 0; *gold = 0; *tnt = 0;
+	*emerald = 0; *diamond = 0; *food = 0;
+
+	// Pool 1: Heart of the Sea — no random calls
+
+	// Pool 2: Ingots and TNT (total weight 35)
+	int loot_table_2[] = {
+	//	wei	min	max
+		20,	1,	4,	// iron
+		10,	1,	4,	// gold
+		5,	1,	2	// TNT
+	};
+
+	int loot_rolls = 5 + nextInt(&loot_state, 4);
+
+	for (int roll = 0; roll < loot_rolls; roll++) {
+		int loot_value = nextInt(&loot_state, 35);
+		int item_id;
+
+		for (item_id = 0; loot_value > 0; ) {
+			loot_value -= loot_table_2[3 * item_id];
+			if (loot_value >= 0) item_id++;
+		}
+
+		int min_count = loot_table_2[3 * item_id + 1];
+		int max_count = loot_table_2[3 * item_id + 2];
+		int item_count = min_count + nextInt(&loot_state, max_count - min_count + 1);
+
+		if (item_id == 0) *iron += item_count;
+		if (item_id == 1) *gold += item_count;
+		if (item_id == 2) *tnt += item_count;
+	}
+
+	// Pool 3: Emerald, diamond, prismarine (total weight 15)
+	int loot_table_3[] = {
+	//	wei	min	max
+		5,	4,	8,	// emerald
+		5,	1,	2,	// diamond
+		5,	1,	5	// prismarine
+	};
+
+	loot_rolls = 1 + nextInt(&loot_state, 3);
+
+	for (int roll = 0; roll < loot_rolls; roll++) {
+		int loot_value = nextInt(&loot_state, 15);
+		int item_id;
+
+		for (item_id = 0; loot_value > 0; ) {
+			loot_value -= loot_table_3[3 * item_id];
+			if (loot_value >= 0) item_id++;
+		}
+
+		int min_count = loot_table_3[3 * item_id + 1];
+		int max_count = loot_table_3[3 * item_id + 2];
+		int item_count = min_count + nextInt(&loot_state, max_count - min_count + 1);
+
+		if (item_id == 0) *emerald += item_count;
+		if (item_id == 1) *diamond += item_count;
+	}
+
+	// Pool 4: Chestplate and sword (0-1 rolls, 2 equal-weight items)
+	loot_rolls = nextInt(&loot_state, 2);
+	for (int roll = 0; roll < loot_rolls; roll++) {
+		nextInt(&loot_state, 2);
+	}
+
+	// Pool 5: Fish (2 rolls, 2 equal-weight items, 2-4 each)
+	for (int roll = 0; roll < 2; roll++) {
+		nextInt(&loot_state, 2);
+		int item_count = 2 + nextInt(&loot_state, 3);
+		*food += item_count;
+	}
+
+	// Pool 6: Potion of Water Breathing — single fixed item, no random calls
+}
+
 int buried_treasure_loot(int64_t lower48, SeedInfo* seed_info, int bt_minimum, BTLootRequirements* bt_loot, int mc_version) {
-	int salt = mc_version < MC_1_16 ? 20002 : 30001;
-	
 	int viable_bts = 0;
 
 	for (int bt = 0; bt < seed_info->bt_count; bt++) {
-		int64_t finder_seed = (lower48) ^ 0x5DEECE66DUL;
-
-		long carveX = nextLong(&finder_seed) | 1;
-		long carveZ = nextLong(&finder_seed) | 1;
-
 		Pos bt_pos = seed_info->buried_treasures[bt];
-		
-		finder_seed = ((long)(bt_pos.x - 9) * carveX + (long)(bt_pos.z - 9) * carveZ) ^ lower48 & 0xFFFFFFFFFFFFLL;
-		finder_seed = (finder_seed + salt) ^ 0x5DEECE66DUL;
 
-		int64_t loot_table_seed = (int64_t)nextLong(&finder_seed) ^ 0x5DEECE66DUL;
+		int64_t loot_state = bt_loot_table_seed(lower48, bt_pos, mc_version);
 
-		int iron_count = 0;
-		int gold_count = 0;
-		int tnt_count = 0;
-		int emerald_count = 0;
-		int diamond_count = 0;
-		int food_count = 0;
+		int iron_count, gold_count, tnt_count, emerald_count, diamond_count, food_count;
+		bt_roll_loot(loot_state, &iron_count, &gold_count, &tnt_count, &emerald_count, &diamond_count, &food_count);
 
-		// Loot pool 1: Heart of the sea
-		// Doesn't need a table - only 1 possible item
-		// In 1.14+, this doesn't use a random call, but in 1.13 it does
-		if (mc_version < MC_1_14) skipNextN(&loot_table_seed, 1);
+		if (iron_count < bt_loot->iron) continue;
+		if (gold_count < bt_loot->gold) continue;
+		if (tnt_count < bt_loot->tnt) continue;
+		if (emerald_count < bt_loot->emerald) continue;
+		if (diamond_count < bt_loot->diamond) continue;
+		if (food_count < bt_loot->food) continue;
 
-		// Loot pool 2: Ingots and TNT
-		int loot_table_2[] = { // 3 possible items
-		//	wei	min	max	
-			20,	1,	4,	// iron
-			10,	1,	4,	// gold
-			5,	1,	2	// TNT
-		};
-
-		int loot_rolls = 5 + nextInt(&loot_table_seed, 4); // 5-8 calls to loot table 2
-
-		for (int roll = 0; roll < loot_rolls; roll++) {
-			int loot_value = nextInt(&loot_table_seed, 35);
-			int item_id;
-
-			for (item_id = 0; loot_value > 0; ) {
-				loot_value -= loot_table_2[3 * item_id];
-
-				if (loot_value >= 0) {
-					item_id++;
-				}
-			}
-			
-			int min_count = loot_table_2[3 * item_id + 1];
-			int max_count = loot_table_2[3 * item_id + 2];
-
-			int item_count = min_count + nextInt(&loot_table_seed, max_count - min_count + 1);
-
-			if (item_id == 0) {
-				iron_count += item_count;
-			}
-			if (item_id == 1) {
-				gold_count += item_count;
-			}
-			if (item_id == 2) {
-				tnt_count += item_count;
-			}
+		if (viable_bts == 0) {
+			seed_info->bt_loot_iron = iron_count;
+			seed_info->bt_loot_gold = gold_count;
+			seed_info->bt_loot_tnt = tnt_count;
+			seed_info->bt_loot_emerald = emerald_count;
+			seed_info->bt_loot_diamond = diamond_count;
+			seed_info->bt_loot_food = food_count;
 		}
 
-		// Loot pool 3: Emerald, diamond, prismarine
-		int loot_table_3[] = { // 3 possible items
-		//	wei	min	max	
-			5,	4,	8,	// emerald
-			5,	1,	2,	// diamond
-			5,	1,	5	// prismarine
-		};
-
-		loot_rolls = 1 + nextInt(&loot_table_seed, 3); // 1-3 calls to loot pool 3
-
-		for (int roll = 0; roll < loot_rolls; roll++) {
-			int loot_value = nextInt(&loot_table_seed, 15);
-			int item_id;
-
-			for (item_id = 0; loot_value > 0; ) {
-				loot_value -= loot_table_3[3 * item_id];
-
-				if (loot_value >= 0) {
-					item_id++;
-				}
-			}
-			
-			int min_count = loot_table_3[3 * item_id + 1];
-			int max_count = loot_table_3[3 * item_id + 2];
-
-			int item_count = min_count + nextInt(&loot_table_seed, max_count - min_count + 1);
-
-			if (item_id == 0) {
-				emerald_count += item_count;
-			}
-			if (item_id == 1) {
-				diamond_count += item_count;
-			}
-		}
-
-		// Loot pool 4: Chestplate and sword
-		// Doesn't need a table - 2 possible items with the same weight
-		loot_rolls = nextInt(&loot_table_seed, 2); // 0-1 call to loot pool 4
-
-		for (int roll = 0; roll < loot_rolls; roll++) {
-			int item_id = nextInt(&loot_table_seed, 2);
-
-			// Maybe implement chestplate and iron sword tracking one day?
-			// For now, doesn't feel useful
-		}
-
-		// Loot pool 5: Fish
-		// Also doesn't need a table - 2 possible items with the same weight
-		loot_rolls = 2;
-
-		for (int roll = 0; roll < loot_rolls; roll++) {
-			int item_id = nextInt(&loot_table_seed, 2);
-			int item_count = 2 + nextInt(&loot_table_seed, 3); // 2-4 fish
-
-			food_count += item_count; // Doesn't differentiate between cod and salmon
-		}
-		
-		if (iron_count < bt_loot->iron) {
-			continue;
-		}
-		if (gold_count < bt_loot->gold) {
-			continue;
-		}
-		if (tnt_count < bt_loot->tnt) {
-			continue;
-		}
-		if (emerald_count < bt_loot->emerald) {
-			continue;
-		}
-		if (diamond_count < bt_loot->diamond) {
-			continue;
-		}
-		if (food_count < bt_loot->food) {
-			continue;
-		}
-		
 		seed_info->buried_treasures[viable_bts] = bt_pos;
 		viable_bts++;
 	}

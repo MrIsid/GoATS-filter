@@ -8,6 +8,12 @@ void clear_info(SeedInfo* info) {
 	info->vill_count = 0;
 	info->rp_count = 0;
 	info->bt_count = 0;
+	info->bt_loot_iron = 0;
+	info->bt_loot_gold = 0;
+	info->bt_loot_tnt = 0;
+	info->bt_loot_emerald = 0;
+	info->bt_loot_diamond = 0;
+	info->bt_loot_food = 0;
 	info->pool_count = 0;
 	info->ship_count = 0;
 	info->ravine_count = 0;

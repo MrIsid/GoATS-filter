@@ -23,8 +23,8 @@ int ruined_portal_pos(int64_t lower48, SeedInfo* seed_info, int max_dist, int mc
 		return 0;
 	}
 
-	long chunkX = rp_pos.x >> 4;
-	long chunkZ = rp_pos.z >> 4;
+	int64_t chunkX = rp_pos.x >> 4;
+	int64_t chunkZ = rp_pos.z >> 4;
 
 	int64_t finder_seed = lower48 ^ 0x5DEECE66DL;
 	int64_t carveX = nextLong(&finder_seed);
@@ -46,13 +46,13 @@ int ruined_portal_pos(int64_t lower48, SeedInfo* seed_info, int max_dist, int mc
 
 // Returns only portal types with a substantial amount of lava
 int lava_portal(int64_t lower48, SeedInfo* seed_info) {
-	long chunkX = seed_info->ruined_portal.x >> 4;
-	long chunkZ = seed_info->ruined_portal.z >> 4;
+	int64_t chunkX = seed_info->ruined_portal.x >> 4;
+	int64_t chunkZ = seed_info->ruined_portal.z >> 4;
 
 	int64_t finder_seed = lower48 ^ 0x5DEECE66DL;
 
-	long carveX = nextLong(&finder_seed);
-	long carveZ = nextLong(&finder_seed);
+	int64_t carveX = nextLong(&finder_seed);
+	int64_t carveZ = nextLong(&finder_seed);
 	
 	finder_seed = ((chunkX * carveX) ^ (chunkZ * carveZ) ^ lower48) ^ 0x5DEECE66DL;
 	finder_seed = finder_seed & 0xFFFFFFFFFFFFL;
@@ -93,18 +93,30 @@ int portal_biome(int64_t seed, SeedInfo* seed_info, int mc_version, Generator* w
 }
 
 // Generate the loot in the ruined portal chest
-int portal_loot(int64_t lower48, SeedInfo* seed_info, RPLootRequirements* rp_loot) {
-	int64_t finder_seed = (lower48) ^ 0x5DEECE66DL;
-
-	long carveX = nextLong(&finder_seed) | 1;
-	long carveZ = nextLong(&finder_seed) | 1;
-
+int portal_loot(int64_t lower48, SeedInfo* seed_info, RPLootRequirements* rp_loot, int mc_version) {
 	Pos rp_pos = seed_info->ruined_portal;
+	int64_t loot_table_seed;
+	int salt = 40005;
 
-	finder_seed = ((long)rp_pos.x * carveX + (long)rp_pos.z * carveZ) ^ lower48 & 0xFFFFFFFFFFFFLL;
-	finder_seed = (finder_seed + 40005) ^ 0x5DEECE66DL;
+	if (mc_version >= MC_1_18) {
+		Xoroshiro xr;
+		xSetSeed(&xr, lower48);
+		int64_t carveX = xNextLongJ(&xr) | 1;
+		int64_t carveZ = xNextLongJ(&xr) | 1;
+		uint64_t popSeed = ((int64_t)rp_pos.x * carveX + (int64_t)rp_pos.z * carveZ) ^ lower48;
 
-	int64_t loot_table_seed = (int64_t)nextLong(&finder_seed) ^ 0x5DEECE66DL;
+		Xoroshiro xr2;
+		xSetSeed(&xr2, popSeed + salt);
+		loot_table_seed = xNextLongJ(&xr2) ^ 0x5DEECE66DL;
+	} else {
+		int64_t finder_seed = lower48 ^ 0x5DEECE66DL;
+		int64_t carveX = nextLong(&finder_seed) | 1;
+		int64_t carveZ = nextLong(&finder_seed) | 1;
+
+		finder_seed = ((int64_t)rp_pos.x * carveX + (int64_t)rp_pos.z * carveZ) ^ lower48 & 0xFFFFFFFFFFFFLL;
+		finder_seed = (finder_seed + salt) ^ 0x5DEECE66DL;
+		loot_table_seed = (int64_t)nextLong(&finder_seed) ^ 0x5DEECE66DL;
+	}
 
 	int iron_nugget_count = 0;
 	int gold_nugget_count = 0;

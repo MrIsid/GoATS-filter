@@ -5,10 +5,11 @@
 
 ################################################################
 
-VERSION = 16
+VERSION = 20
 # Minecraft version to run the filter on (1.VERSION)
 # Some filters have different behavior/don't work depending on version
-# Versions 1.7-1.17 are supported, although with varying levels of funcionality
+# Versions 1.7-1.20 are supported, although with varying levels of functionality
+# 1.18+ uses Xoroshiro128++ for population seed and loot generation
 
 
 SEEDS_TO_FIND = 10
@@ -32,7 +33,7 @@ SHIP_TYPES = {	# Types of shipwreck. Setting one to False removes it from filter
 	"BACK": True,	# Back half only
 	"FULL": True	# Both halves
 }
-SHIP_LOOT = {	# Minimum requirements for different types of loot (doesn't work in 1.13)
+SHIP_LOOT = {	# Minimum requirements for different types of loot:
 	"IRON": 0,		# Amount of iron ingots (plus craftable from nuggets)
 	"GOLD": 0,		# Amount of gold ingots (plus craftable from nuggets)
 	"EMERALD": 0,	# Amount of emeralds
@@ -67,7 +68,7 @@ R_LOOT = {			# Minimum requirements for different types of loot:
 
 ################################################################
 
-BURIED_TREASURE = False
+BURIED_TREASURE = True
 # If True, filters for a buried treasure within a certain distance from origin
 # Only available in 1.13+
 #
@@ -79,16 +80,16 @@ BURIED_TREASURE = False
 # Set BT_EXCLUSION_DIST to a higher number than BT_INCLUSION_DIST to create a buffer zone right outside the search area, 
 # where no BTs will spawn. This is to prevent there being more BTs right outside the inclusion range, which could
 # still mess with runners' mapless despite not being counted in the filter.
-BT_INCLUSION_DIST = 5	# Maximum chunks that the minimum BTs must be in
-BT_EXCLUSION_DIST = 10	# Minimum distance where maximum BTs must not be exceeded
+BT_INCLUSION_DIST = 1	# Maximum chunks that the minimum BTs must be in
+BT_EXCLUSION_DIST = 1	# Minimum distance where maximum BTs must not be exceeded
 BT_COUNT = [1, 1]		# [Minimum, maximum], both inclusive
-BT_LOOT = {				# Minimum requirements for different types of loot:
-	"IRON": 0,				# Amount of iron ingots
-	"GOLD": 0,				# Amount of gold ingots
-	"TNT": 0,				# Amount of TNT
-	"EMERALD": 0,			# Amount of emeralds
-	"DIAMOND": 0,			# Amount of diamonds (max. possible is 6)
-	"FOOD": 0				# Amount of fish (max. possible is 8)
+BT_LOOT = {				# Minimum requirements for different types of loot (per BT):
+	"IRON": 25,				# Amount of iron ingots   (max 32: pool of 5-8 rolls, weight 20/35, 1-4 per stack)
+	"GOLD": 0,				# Amount of gold ingots   (max 32: pool of 5-8 rolls, weight 10/35, 1-4 per stack)
+	"TNT": 0,				# Amount of TNT           (max 16: pool of 5-8 rolls, weight  5/35, 1-2 per stack)
+	"EMERALD": 0,			# Amount of emeralds      (max 24: pool of 1-3 rolls, weight  5/15, 4-8 per stack)
+	"DIAMOND": 6,			# Amount of diamonds      (max  6: pool of 1-3 rolls, weight  5/15, 1-2 per stack)
+	"FOOD": 6				# Amount of fish          (max  8: 2 rolls, 2-4 per stack)
 }
 BT_QUAD = [		# Quadrants to search in
 #	negX	posX
@@ -102,7 +103,7 @@ BT_QUAD = [		# Quadrants to search in
 VILLAGE = False
 # If True, filters for a village within a certain distance of origin.
 #
-V_DIST = 9		# Maximum chunks away from origin
+V_DIST = 8		# Maximum chunks away from origin
 V_BIOMES = {	# Village types to filter for. Setting one to False removes it from filtering
 	"PLAINS": True,
 	"DESERT": True,
@@ -124,12 +125,12 @@ DESERT_TEMPLE = False
 #
 D_DIST = 9			# Maximum distance in chunks
 DT_LOOT = {			# Minimum requirements for different types of loot:
-	"IRON": 0,			# Amount of iron ingots
-	"GOLD": 0,			# Amount of gold ingots
-	"DIAMOND": 0,		# Amount of diamonds
-	"EMERALD": 0,		# Amount of emeralds
+	"IRON": 3,			# Amount of iron ingots
+	"GOLD": 3,			# Amount of gold ingots
+	"DIAMOND": 3,		# Amount of diamonds
+	"EMERALD": 3,		# Amount of emeralds
 	"GUNPOWDER": 0,		# Amount of gunpowder
-	"GODAPPLE": 0		# Amount of enchanted golden apples (not recommended to set this above 1)
+	"GODAPPLE": 1		# Amount of enchanted golden apples (not recommended to set this above 1)
 }
 DT_QUAD = [		# Quadrants to search in
 #	negX	posX
@@ -273,7 +274,7 @@ import sys
 
 filter_code = ""
 
-if not 17 >= VERSION >= 7:
+if not 20 >= VERSION >= 7:
 	print("Invalid value for VERSION"); quit()
 if SEEDS_TO_FIND < -1:
 	print("Invalid value for SEEDS_TO_FIND"); quit()
