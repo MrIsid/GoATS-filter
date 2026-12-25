@@ -1,0 +1,45 @@
+use std::path::Path;
+
+fn main() {
+    let cubiomes = Path::new("submodules/cubiomes");
+    if !cubiomes.join("finders.c").exists() {
+        panic!("submodules/cubiomes is missing; run: git submodule update --init");
+    }
+    println!("cargo:rerun-if-changed=native");
+    println!("cargo:rerun-if-changed=submodules/cubiomes");
+
+    let mut build = cc::Build::new();
+    build.opt_level(3).flag_if_supported("-fwrapv").warnings(false);
+    for name in [
+        "biomenoise",
+        "biometree",
+        "finders",
+        "generator",
+        "layers",
+        "noise",
+        "quadbase",
+        "util",
+    ] {
+        build.file(cubiomes.join(format!("{name}.c")));
+    }
+    build.file("native/shim.c");
+
+    if std::env::var_os("CARGO_FEATURE_C_ORACLE").is_some() {
+        for dir in ["filters", "logic", "util"] {
+            println!("cargo:rerun-if-changed={dir}");
+        }
+        for entry in std::fs::read_dir("filters").unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "c") {
+                build.file(path);
+            }
+        }
+        build
+            .file("logic/logic.c")
+            .file("util/filter.c")
+            .file("util/mathutils.c")
+            .file("native/oracle.c");
+    }
+    build.compile("goats_native");
+    println!("cargo:rustc-link-lib=m");
+}

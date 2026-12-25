@@ -8,3 +8,5 @@ poi
 seed
 seed.exe
 *.txt
+# Rust
+target

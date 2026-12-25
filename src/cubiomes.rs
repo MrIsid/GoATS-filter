@@ -1,0 +1,200 @@
+//! Safe wrappers around the Cubiomes C library. Constants are pinned by static asserts in native/shim.c.
+
+use std::os::raw::c_int;
+use std::ptr::NonNull;
+
+pub mod mc {
+    pub const MC_1_0: i32 = 3;
+    pub const MC_1_3: i32 = 6;
+    pub const MC_1_9: i32 = 12;
+    pub const MC_1_13: i32 = 16;
+    pub const MC_1_16_1: i32 = 19;
+    pub const MC_1_16: i32 = 20;
+    pub const MC_1_17: i32 = 21;
+    pub const MC_1_18: i32 = 22;
+    /// 1.19 - 1.19.2
+    pub const MC_1_19_2: i32 = 23;
+    /// 1.19.3 - 1.19.4
+    pub const MC_1_19: i32 = 24;
+    pub const MC_1_20: i32 = 25;
+}
+
+pub mod structure {
+    pub const DESERT_PYRAMID: i32 = 1;
+    pub const JUNGLE_PYRAMID: i32 = 2;
+    pub const VILLAGE: i32 = 5;
+    pub const SHIPWRECK: i32 = 7;
+    pub const RUINED_PORTAL: i32 = 11;
+    pub const TREASURE: i32 = 14;
+    pub const FORTRESS: i32 = 18;
+    pub const BASTION: i32 = 19;
+}
+
+pub mod biome {
+    pub const PLAINS: i32 = 1;
+    pub const DESERT: i32 = 2;
+    pub const TAIGA: i32 = 5;
+    pub const SWAMP: i32 = 6;
+    pub const SNOWY_TUNDRA: i32 = 12;
+    pub const JUNGLE: i32 = 21;
+    pub const SAVANNA: i32 = 35;
+    pub const DEEP_WARM_OCEAN: i32 = 47;
+    pub const DEEP_LUKEWARM_OCEAN: i32 = 48;
+}
+
+const DIM_NETHER: c_int = -1;
+const DIM_OVERWORLD: c_int = 0;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Pos {
+    pub x: i32,
+    pub z: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Pos3 {
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+}
+
+#[repr(C)]
+struct StrongholdIter {
+    pos: Pos,
+    nextapprox: Pos,
+    index: c_int,
+    ringnum: c_int,
+    ringmax: c_int,
+    ringidx: c_int,
+    angle: f64,
+    dist: f64,
+    rnds: u64,
+    mc: c_int,
+}
+
+#[repr(C)]
+struct RawGenerator {
+    _private: [u8; 0],
+}
+
+extern "C" {
+    fn goats_gen_new(mc: c_int) -> *mut RawGenerator;
+    fn goats_gen_free(g: *mut RawGenerator);
+    fn goats_fortress_spawners(mc: c_int, seed: u64, chunk_x: c_int, chunk_z: c_int, out: *mut Pos3) -> c_int;
+    fn applySeed(g: *mut RawGenerator, dim: c_int, seed: u64);
+    fn getBiomeAt(g: *const RawGenerator, scale: c_int, x: c_int, y: c_int, z: c_int) -> c_int;
+    fn getStructurePos(structure: c_int, mc: c_int, seed: u64, reg_x: c_int, reg_z: c_int, pos: *mut Pos) -> c_int;
+    fn isViableStructurePos(structure: c_int, g: *mut RawGenerator, x: c_int, z: c_int, flags: u32) -> c_int;
+    fn initFirstStronghold(sh: *mut StrongholdIter, mc: c_int, s48: u64) -> Pos;
+    fn nextStronghold(sh: *mut StrongholdIter, g: *const RawGenerator) -> c_int;
+    fn estimateSpawn(g: *const RawGenerator, rng: *mut u64) -> Pos;
+    fn getSpawn(g: *const RawGenerator) -> Pos;
+    fn getSurfaceHeightEnd(mc: c_int, seed: u64, x: c_int, z: c_int) -> c_int;
+    fn areSimilar(mc: c_int, id1: c_int, id2: c_int) -> c_int;
+    fn isDeepOcean(id: c_int) -> c_int;
+    fn isOceanic(id: c_int) -> c_int;
+}
+
+/// A Cubiomes biome generator for one dimension of one Minecraft version.
+pub struct Generator {
+    raw: NonNull<RawGenerator>,
+}
+
+// The generator owns its allocation and has no thread affinity.
+unsafe impl Send for Generator {}
+
+impl Generator {
+    pub fn new(mc_version: i32) -> Self {
+        let raw = unsafe { goats_gen_new(mc_version) };
+        Generator {
+            raw: NonNull::new(raw).expect("out of memory"),
+        }
+    }
+
+    pub fn apply_overworld(&mut self, seed: i64) {
+        unsafe { applySeed(self.raw.as_ptr(), DIM_OVERWORLD, seed as u64) }
+    }
+
+    pub fn apply_nether(&mut self, seed: i64) {
+        unsafe { applySeed(self.raw.as_ptr(), DIM_NETHER, seed as u64) }
+    }
+
+    pub fn biome_at(&self, scale: i32, x: i32, y: i32, z: i32) -> i32 {
+        unsafe { getBiomeAt(self.raw.as_ptr(), scale, x, y, z) }
+    }
+
+    /// Returns 0 when the structure cannot generate, otherwise a non-zero value
+    /// (the biome id for villages).
+    pub fn viable_structure_pos(&mut self, structure: i32, pos: Pos) -> i32 {
+        unsafe { isViableStructurePos(structure, self.raw.as_ptr(), pos.x, pos.z, 0) }
+    }
+
+    pub fn spawn(&self) -> Pos {
+        unsafe { getSpawn(self.raw.as_ptr()) }
+    }
+
+    pub fn estimate_spawn(&self) -> Pos {
+        unsafe { estimateSpawn(self.raw.as_ptr(), std::ptr::null_mut()) }
+    }
+}
+
+impl Drop for Generator {
+    fn drop(&mut self) {
+        unsafe { goats_gen_free(self.raw.as_ptr()) }
+    }
+}
+
+pub fn structure_pos(structure: i32, mc_version: i32, seed: i64, reg_x: i32, reg_z: i32) -> Option<Pos> {
+    let mut pos = Pos::default();
+    let found = unsafe { getStructurePos(structure, mc_version, seed as u64, reg_x, reg_z, &mut pos) };
+    (found != 0).then_some(pos)
+}
+
+/// Iterates stronghold positions in generation order.
+pub struct Strongholds {
+    iter: StrongholdIter,
+    /// Approximate position of the first stronghold; needs only the lower 48 bits.
+    pub first_approx: Pos,
+}
+
+impl Strongholds {
+    pub fn new(mc_version: i32, seed: i64) -> Self {
+        let mut iter = std::mem::MaybeUninit::<StrongholdIter>::zeroed();
+        let first_approx = unsafe { initFirstStronghold(iter.as_mut_ptr(), mc_version, seed as u64) };
+        Strongholds {
+            iter: unsafe { iter.assume_init() },
+            first_approx,
+        }
+    }
+
+    /// Accurate position of the next stronghold, or None when Cubiomes reports none left.
+    pub fn next(&mut self, generator: &Generator) -> Option<Pos> {
+        let left = unsafe { nextStronghold(&mut self.iter, generator.raw.as_ptr()) };
+        (left > 0).then_some(self.iter.pos)
+    }
+}
+
+/// Number of blaze spawners in the fortress and the positions of the first two.
+pub fn fortress_spawners(mc_version: i32, seed: i64, chunk_x: i32, chunk_z: i32) -> (i32, [Pos3; 2]) {
+    let mut out = [Pos3::default(); 2];
+    let count = unsafe { goats_fortress_spawners(mc_version, seed as u64, chunk_x, chunk_z, out.as_mut_ptr()) };
+    (count, out)
+}
+
+pub fn surface_height_end(mc_version: i32, seed: i64, x: i32, z: i32) -> i32 {
+    unsafe { getSurfaceHeightEnd(mc_version, seed as u64, x, z) }
+}
+
+pub fn are_similar(mc_version: i32, id1: i32, id2: i32) -> bool {
+    unsafe { areSimilar(mc_version, id1, id2) != 0 }
+}
+
+pub fn is_deep_ocean(id: i32) -> bool {
+    unsafe { isDeepOcean(id) != 0 }
+}
+
+pub fn is_oceanic(id: i32) -> bool {
+    unsafe { isOceanic(id) != 0 }
+}
