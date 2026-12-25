@@ -12,7 +12,7 @@ fn main() {
     build.opt_level(3).flag_if_supported("-fwrapv").warnings(false);
     for name in [
         "biomenoise",
-        "biometree",
+        "biomes",
         "finders",
         "generator",
         "layers",

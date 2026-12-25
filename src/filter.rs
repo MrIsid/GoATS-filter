@@ -201,29 +201,12 @@ pub struct Filter {
     pub dt_quadrants: i32,
 }
 
-/// Cubiomes version for each minor version number used in filter codes (1.0 to 1.20).
-const SUPPORTED_VERSIONS: [i32; 21] = [
-    mc::MC_1_0,
-    4,
-    5,
-    mc::MC_1_3,
-    7,
-    8,
-    9,
-    10,
-    11,
-    mc::MC_1_9,
-    13,
-    14,
-    15,
-    mc::MC_1_13,
-    17,
-    18,
-    mc::MC_1_16,
-    mc::MC_1_17,
-    mc::MC_1_18,
-    mc::MC_1_19,
-    mc::MC_1_20,
+/// Cubiomes version for each minor version number used in filter codes (1.0 to 1.21).
+#[rustfmt::skip]
+const SUPPORTED_VERSIONS: [i32; 22] = [
+    mc::MC_1_0, 4, 5, mc::MC_1_3, 7, 8, 9, 10, 11, mc::MC_1_9,
+    13, 14, 15, mc::MC_1_13, 17, 18, mc::MC_1_16, mc::MC_1_17, mc::MC_1_18, mc::MC_1_19,
+    mc::MC_1_20, mc::MC_1_21,
 ];
 
 impl Filter {
@@ -462,7 +445,8 @@ mod tests {
 
     #[test]
     fn rejects_unknown_versions() {
-        assert!(Filter::parse("21 1 0").is_err());
+        assert_eq!(Filter::parse("21 1 0").unwrap().mc_version, mc::MC_1_21);
+        assert!(Filter::parse("22 1 0").is_err());
         assert!(Filter::parse("abc").is_err());
     }
 }

@@ -183,7 +183,7 @@ fn rust_port_matches_the_c_filters() {
             bastion: "8 6 15",
             ..Default::default()
         },
-        &[16, 17, 19, 20],
+        &[16, 17, 19, 20, 21],
         40,
         3,
     );
@@ -194,7 +194,7 @@ fn rust_port_matches_the_c_filters() {
             fortress: "10 0 15",
             ..Default::default()
         },
-        &[16, 20],
+        &[16, 20, 21],
         40,
         3,
     );
@@ -204,7 +204,7 @@ fn rust_port_matches_the_c_filters() {
             fortress: "12 1 15",
             ..Default::default()
         },
-        &[12, 16, 20],
+        &[12, 16, 20, 21],
         15,
         2,
     );
@@ -215,7 +215,7 @@ fn rust_port_matches_the_c_filters() {
             stronghold: "1 400 0",
             ..Default::default()
         },
-        &[15, 16, 20],
+        &[15, 16, 20, 21],
         30,
         4,
     );
@@ -235,7 +235,7 @@ fn rust_port_matches_the_c_filters() {
             stronghold: "0 1400 0",
             ..Default::default()
         },
-        &[8, 12, 16, 18, 20],
+        &[8, 12, 16, 18, 20, 21],
         60,
         1,
     );
@@ -255,7 +255,7 @@ fn rust_port_matches_the_c_filters() {
             village: "12 31 15",
             ..Default::default()
         },
-        &[8, 13, 16, 18, 20],
+        &[8, 13, 16, 18, 20, 21],
         40,
         4,
     );
@@ -265,7 +265,7 @@ fn rust_port_matches_the_c_filters() {
             village: "16 20 5",
             ..Default::default()
         },
-        &[14, 16, 20],
+        &[14, 16, 20, 21],
         40,
         4,
     );
@@ -275,7 +275,7 @@ fn rust_port_matches_the_c_filters() {
             ruined_portal: "8 1 0 0 0 0 0",
             ..Default::default()
         },
-        &[16, 17, 18, 20],
+        &[16, 17, 18, 20, 21],
         40,
         4,
     );
@@ -285,7 +285,7 @@ fn rust_port_matches_the_c_filters() {
             ruined_portal: "10 0 1 1 1 1 0",
             ..Default::default()
         },
-        &[16, 17, 18, 19, 20],
+        &[16, 17, 18, 19, 20, 21],
         40,
         6,
     );
@@ -295,7 +295,7 @@ fn rust_port_matches_the_c_filters() {
             ruined_portal: "12 0 0 0 0 0 1",
             ..Default::default()
         },
-        &[16, 20],
+        &[16, 20, 21],
         30,
         6,
     );
@@ -315,7 +315,7 @@ fn rust_port_matches_the_c_filters() {
             buried_treasure: "4 6 1 3 0 0 0 0 0 0 15",
             ..Default::default()
         },
-        &[13, 15, 16, 18, 20],
+        &[13, 15, 16, 18, 20, 21],
         40,
         4,
     );
@@ -325,7 +325,7 @@ fn rust_port_matches_the_c_filters() {
             buried_treasure: "5 5 1 8 8 2 0 0 1 4 15",
             ..Default::default()
         },
-        &[13, 14, 15, 16, 17, 18, 19, 20],
+        &[13, 14, 15, 16, 17, 18, 19, 20, 21],
         60,
         8,
     );
@@ -335,7 +335,7 @@ fn rust_port_matches_the_c_filters() {
             buried_treasure: "4 6 1 8 0 0 1 0 0 0 9",
             ..Default::default()
         },
-        &[16, 20],
+        &[16, 20, 21],
         60,
         12,
     );
@@ -345,7 +345,7 @@ fn rust_port_matches_the_c_filters() {
             spawn: "150 0",
             ..Default::default()
         },
-        &[12, 16, 18, 20],
+        &[12, 16, 18, 20, 21],
         150,
         0,
     );
@@ -355,7 +355,7 @@ fn rust_port_matches_the_c_filters() {
             spawn: "200 1",
             ..Default::default()
         },
-        &[16, 20],
+        &[16, 20, 21],
         40,
         0,
     );
@@ -365,7 +365,7 @@ fn rust_port_matches_the_c_filters() {
             end_towers: "3 992",
             ..Default::default()
         },
-        &[9, 16, 20],
+        &[9, 16, 20, 21],
         300,
         0,
     );
@@ -395,7 +395,7 @@ fn rust_port_matches_the_c_filters() {
             shipwreck: "10 7 0 0 0 0 0 0 0 15",
             ..Default::default()
         },
-        &[13, 16, 18, 20],
+        &[13, 16, 18, 20, 21],
         40,
         4,
     );
@@ -405,7 +405,7 @@ fn rust_port_matches_the_c_filters() {
             shipwreck: "12 5 0 0 0 0 0 0 0 15",
             ..Default::default()
         },
-        &[13, 16, 20],
+        &[13, 16, 20, 21],
         40,
         4,
     );
@@ -456,7 +456,7 @@ fn rust_port_matches_the_c_filters() {
             jungle_temple: "20 15",
             ..Default::default()
         },
-        &[8, 13, 16, 18, 20],
+        &[8, 13, 16, 18, 20, 21],
         40,
         6,
     );
@@ -466,7 +466,7 @@ fn rust_port_matches_the_c_filters() {
             desert_temple: "20 0 0 0 0 0 0 15",
             ..Default::default()
         },
-        &[8, 13, 16, 18, 20],
+        &[8, 13, 16, 18, 20, 21],
         40,
         6,
     );
@@ -476,7 +476,7 @@ fn rust_port_matches_the_c_filters() {
             desert_temple: "24 3 4 0 2 6 0 15",
             ..Default::default()
         },
-        &[8, 13, 15, 16, 17, 18, 19, 20],
+        &[8, 13, 15, 16, 17, 18, 19, 20, 21],
         60,
         6,
     );
@@ -486,7 +486,7 @@ fn rust_port_matches_the_c_filters() {
             desert_temple: "24 0 0 1 0 0 1 15",
             ..Default::default()
         },
-        &[16, 20],
+        &[16, 20, 21],
         15,
         4,
     );
@@ -496,7 +496,7 @@ fn rust_port_matches_the_c_filters() {
             end_cage: "3",
             ..Default::default()
         },
-        &[9, 13, 16, 20],
+        &[9, 13, 16, 20, 21],
         30,
         0,
     );
@@ -510,7 +510,7 @@ fn rust_port_matches_the_c_filters() {
             end_towers: "3 1023",
             ..Default::default()
         },
-        &[16, 18, 20],
+        &[16, 18, 20, 21],
         40,
         30,
     );
@@ -522,7 +522,7 @@ fn rust_port_matches_the_c_filters() {
             ruined_portal: "12 0 0 0 0 0 0",
             ..Default::default()
         },
-        &[16, 20],
+        &[16, 20, 21],
         30,
         4,
     );

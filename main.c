@@ -227,7 +227,6 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 
-	initBiomes();
 
 	printf("Starting to filter...\n");
 	printf("Selected thread count: %d\n", thread_count);

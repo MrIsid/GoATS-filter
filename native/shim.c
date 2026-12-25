@@ -9,6 +9,7 @@
 
 _Static_assert(MC_1_3 == 6 && MC_1_9 == 12 && MC_1_13 == 16 && MC_1_16 == 20, "MCVersion");
 _Static_assert(MC_1_18 == 22 && MC_1_19_2 == 23 && MC_1_19 == 24 && MC_1_20 == 25, "MCVersion");
+_Static_assert(MC_1_21_1 == 26 && MC_1_21_3 == 27 && MC_1_21 == 28, "MCVersion");
 _Static_assert(MC_1_0 == 3 && MC_1_16_1 == 19 && MC_1_17 == 21, "MCVersion");
 _Static_assert(DIM_NETHER == -1 && DIM_OVERWORLD == 0, "Dimension");
 _Static_assert(Desert_Pyramid == 1 && Jungle_Pyramid == 2 && Village == 5 && Shipwreck == 7, "StructureType");
