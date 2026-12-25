@@ -47,11 +47,12 @@ fn parse_args() -> Result<Args, String> {
 fn main() -> ExitCode {
     let args = match parse_args() {
         Ok(args) => args,
+        Err(message) if message.is_empty() => {
+            println!("{USAGE}");
+            return ExitCode::SUCCESS;
+        }
         Err(message) => {
-            if !message.is_empty() {
-                eprintln!("{message}\n");
-            }
-            eprintln!("{USAGE}");
+            eprintln!("{message}\n\n{USAGE}");
             return ExitCode::from(2);
         }
     };
@@ -103,27 +104,30 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    println!("\nEnded filter. Stats:");
-    println!(
+    // Written without println!, which would panic if stdout was closed by the reader.
+    let mut out = io::stdout().lock();
+    let _ = writeln!(out, "\nEnded filter. Stats:");
+    let _ = writeln!(
+        out,
         "-> Output {} seeds ({:.2} per second)",
         stats.found,
         stats.found as f64 / elapsed
     );
-    println!(
+    let _ = writeln!(
+        out,
         "-> Checked {} seeds ({:.2} per second)",
         stats.checked,
         stats.checked as f64 / elapsed
     );
-    println!(
+    let _ = writeln!(
+        out,
         "-> Exhausted {} seeds ({:.2} per second)",
         stats.exhausted,
         stats.exhausted as f64 / elapsed
     );
-    println!("-> Total time: {elapsed:.6} seconds");
-    println!(
-        "-> {:.9}% of seeds checked succeeded",
-        100.0 * stats.found as f64 / stats.checked as f64
-    );
+    let _ = writeln!(out, "-> Total time: {elapsed:.6} seconds");
+    let percent = 100.0 * stats.found as f64 / stats.checked as f64;
+    let _ = writeln!(out, "-> {percent:.9}% of seeds checked succeeded");
 
     ExitCode::SUCCESS
 }

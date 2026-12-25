@@ -143,7 +143,11 @@ fn worker<S: Write, I: Write>(
                     checked -= 1;
                     break;
                 }
-                print_seed(&mut *out, seed, &seed_result, filter);
+                // Nobody is reading the results any more (closed pipe, full disk): stop searching.
+                if print_seed(&mut out, seed, &seed_result, filter).is_err() {
+                    done.store(true, Ordering::Relaxed);
+                    break;
+                }
                 out.found += 1;
                 if out.found >= filter.seed_requirement {
                     done.store(true, Ordering::Relaxed);
@@ -170,7 +174,12 @@ fn worker<S: Write, I: Write>(
     (checked, exhausted)
 }
 
-fn print_seed<S: Write, I: Write>(out: &mut Output<S, I>, seed: i64, info: &SeedInfo, filter: &Filter) {
+fn print_seed<S: Write, I: Write>(
+    out: &mut Output<S, I>,
+    seed: i64,
+    info: &SeedInfo,
+    filter: &Filter,
+) -> std::io::Result<()> {
     let mut line = seed.to_string();
     if filter.buried_treasure && filter.check_bt_loot {
         if let Some(bt) = info.buried_treasures.as_slice().first() {
@@ -181,10 +190,11 @@ fn print_seed<S: Write, I: Write>(out: &mut Output<S, I>, seed: i64, info: &Seed
             );
         }
     }
-    let _ = writeln!(out.seeds, "{line}");
-    let _ = out.seeds.flush();
+    writeln!(out.seeds, "{line}")?;
+    out.seeds.flush()?;
 
     if filter.output_seed_info {
-        let _ = write_seed_info(&mut out.seed_info, seed, info, filter);
+        write_seed_info(&mut out.seed_info, seed, info, filter)?;
     }
+    Ok(())
 }
