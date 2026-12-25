@@ -1,5 +1,5 @@
 use super::scan_quadrants;
-use crate::cubiomes::{mc, structure, Generator, Pos};
+use crate::cubiomes::{is_oceanic, mc, structure, Generator, Pos};
 use crate::filter::{SeedInfo, ShipLootRequirements};
 use crate::rng::{carver_rng, legacy_feature_rng, pick_weighted, xoroshiro_feature_rng, JavaRng};
 
@@ -31,10 +31,13 @@ pub fn shipwreck_pos(lower48: i64, info: &mut SeedInfo, range: i32, quadrants: i
     !info.shipwrecks.is_empty()
 }
 
-/// Keeps the shipwrecks that the biome at their position allows (oceans, and beaches for beached ships).
+/// Keeps the shipwrecks that generate in an ocean. Beached ships are dropped: the game
+/// builds them from a different template list, which the type and loot checks do not model.
 pub fn shipwreck_biome(info: &mut SeedInfo, overworld: &mut Generator) -> bool {
-    info.shipwrecks
-        .retain(|&pos| overworld.viable_structure_pos(structure::SHIPWRECK, pos) != 0)
+    info.shipwrecks.retain(|&pos| {
+        overworld.viable_structure_pos(structure::SHIPWRECK, pos) != 0
+            && is_oceanic(overworld.biome_at(4, (pos.x >> 2) + 2, 319 >> 2, (pos.z >> 2) + 2))
+    })
 }
 
 /// Loot table seed of a shipwreck chest. chunk_x/chunk_z are the block coordinates of the

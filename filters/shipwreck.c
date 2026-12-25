@@ -94,7 +94,9 @@ int shipwreck_biome(int64_t seed, SeedInfo* seed_info, Generator* world_gen) {
 	for (int s = 0; s < seed_info->ship_count; s++) {
 		Pos ship_pos = seed_info->shipwrecks[s];
 
-		if (isViableStructurePos(Shipwreck, world_gen, ship_pos.x, ship_pos.z, 0)) {
+		// beached ships use other templates, which the type and loot checks do not model
+		if (isViableStructurePos(Shipwreck, world_gen, ship_pos.x, ship_pos.z, 0)
+			&& isOceanic(getBiomeAt(world_gen, 4, (ship_pos.x >> 2) + 2, 319 >> 2, (ship_pos.z >> 2) + 2))) {
             seed_info->shipwrecks[viable_ships] = ship_pos;
 			// we could also move the rotation and type info for the ship here but we don't need to
             viable_ships++;
