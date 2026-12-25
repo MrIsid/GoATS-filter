@@ -18,13 +18,18 @@ TRACKED = ["iron_ingot", "gold_ingot", "tnt", "emerald", "diamond"]
 
 
 def read_seedinfo(path):
+    """Returns (seed, x, z) for every buried treasure listed in a seedinfo file."""
     tokens = pathlib.Path(path).read_text().split()
-    out, i = [], 0
+    out, seed, in_bt, i = [], None, False, 0
     while i < len(tokens):
-        if tokens[i] == "SEED" and i + 4 < len(tokens) and tokens[i + 2] == "BT":
-            out.append((int(tokens[i + 1]), int(tokens[i + 3]), int(tokens[i + 4])))
-            i += 5
+        if tokens[i] == "SEED":
+            seed, in_bt = int(tokens[i + 1]), False
+            i += 2
+        elif in_bt and re.fullmatch(r"-?\d+", tokens[i]):
+            out.append((seed, int(tokens[i]), int(tokens[i + 1])))
+            i += 2
         else:
+            in_bt = tokens[i] == "BT"
             i += 1
     return out
 
@@ -54,7 +59,7 @@ class Server:
         self.dir = pathlib.Path(workdir)
         (self.dir / "eula.txt").write_text("eula=true\n")
         (self.dir / "server.properties").write_text(
-            f"level-seed={seed}\nserver-port={port}\nonline-mode=false\nview-distance=2\n"
+            f"level-seed={seed}\nserver-ip=127.0.0.1\nserver-port={port}\nonline-mode=false\nview-distance=2\n"
             "simulation-distance=2\nspawn-protection=0\nmax-players=1\nsync-chunk-writes=false\n"
         )
         self.proc = subprocess.Popen(
@@ -113,7 +118,7 @@ def probe(java, jar, seed, x, z, port):
         server.command(f"forceload add {x} {z}", r"force loaded|already", 60)
 
         # The chunk loads asynchronously; retry until the position answers.
-        answer = r"has the following block data: (-?\d+)L|not a block entity|not loaded|No element|Found no elements"
+        answer = r"has the following block data: (-?\d+)L|not a block entity|not loaded|No element|Found no elements|out of this world"
         found = None
         for attempt in range(60):
             m = server.command(f"data get block {x} 0 {z} LootTableSeed", answer)
