@@ -27,7 +27,7 @@ int parse_filter_code(Filter* filter, char* filter_code) {
 	int supported_versions[] = {
 		MC_1_0,  MC_1_1,  MC_1_2,  MC_1_3,  MC_1_4,  MC_1_5,  MC_1_6,  MC_1_7,  MC_1_8,  MC_1_9,
 		MC_1_10, MC_1_11, MC_1_12, MC_1_13, MC_1_14, MC_1_15, MC_1_16, MC_1_17, MC_1_18, MC_1_19,
-		MC_1_20
+		MC_1_20, MC_1_21
 	};
 
 	filter->mc_version = supported_versions[version]; // Minecraft version converted to the proper enum value

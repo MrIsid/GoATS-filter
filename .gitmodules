@@ -1,7 +1,6 @@
 [submodule "submodules/cubiomes"]
 	path = submodules/cubiomes
-	url = https://github.com/AeroAstroid/cubiomes.git
-	branch = goats-filter
+	url = https://github.com/Cubitect/cubiomes.git
 [submodule "submodules/sfmt"]
 	path = submodules/sfmt
 	url = https://github.com/MersenneTwister-Lab/SFMT
