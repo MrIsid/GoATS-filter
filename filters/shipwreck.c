@@ -94,9 +94,7 @@ int shipwreck_biome(int64_t seed, SeedInfo* seed_info, Generator* world_gen) {
 	for (int s = 0; s < seed_info->ship_count; s++) {
 		Pos ship_pos = seed_info->shipwrecks[s];
 
-		int biome = getBiomeAt(world_gen, 4, (ship_pos.x >> 4) + 2, 63, (ship_pos.z >> 4) + 2);
-
-		if (isOceanic(biome)) {
+		if (isViableStructurePos(Shipwreck, world_gen, ship_pos.x, ship_pos.z, 0)) {
             seed_info->shipwrecks[viable_ships] = ship_pos;
 			// we could also move the rotation and type info for the ship here but we don't need to
             viable_ships++;

@@ -16,6 +16,15 @@ It recorded the 1.21.x rows, and reproduced the 26.4.1 rows of the harness below
 Running the server requires accepting the [Minecraft EULA](https://aka.ms/MinecraftEULA);
 the script writes `eula=true` into its temporary server directories.
 
+## structure_probe.py (structure positions)
+
+`tests/reference/structures.tsv` records, for 16 seeds on 1.21.1, 1.21.4 and 26.4.1, every position
+near the origin where a village, pyramid, shipwreck, ruined portal, buried treasure, bastion or
+fortress can attempt to generate, and whether the game put one there (`locate structure`).
+
+- `cargo run --release --example structure_candidates -- 21 SEED... > candidates.tsv` lists the positions.
+- `structure_probe.py SERVER_JAR candidates.tsv OUT_TSV --java JAVA --jobs N` asks the server about each.
+
 ## Run.template (1.18.2 to 1.20.4, 26.4.1)
 
 The older rows were recorded by calling the game's chunk generator directly:
