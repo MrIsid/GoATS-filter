@@ -31,10 +31,19 @@ pub fn shipwreck_pos(lower48: i64, info: &mut SeedInfo, range: i32, quadrants: i
     !info.shipwrecks.is_empty()
 }
 
-/// Keeps the shipwrecks that sit in an ocean biome.
-pub fn shipwreck_biome(info: &mut SeedInfo, overworld: &Generator) -> bool {
-    info.shipwrecks
-        .retain(|pos| is_oceanic(overworld.biome_at(4, (pos.x >> 4) + 2, 63, (pos.z >> 4) + 2)))
+/// Keeps the shipwrecks that generate in an ocean. Beached ships are dropped: the game
+/// builds them from a different template list, which the type and loot checks do not model.
+pub fn shipwreck_biome(info: &mut SeedInfo, mc_version: i32, overworld: &mut Generator) -> bool {
+    info.shipwrecks.retain(|&pos| {
+        // Sampled where the game (and Cubiomes) checks the structure's biome.
+        let (chunk_x, chunk_z) = (pos.x >> 4, pos.z >> 4);
+        let biome = if mc_version <= mc::MC_1_15 {
+            overworld.biome_at(1, chunk_x * 16 + 9, 0, chunk_z * 16 + 9)
+        } else {
+            overworld.biome_at(4, chunk_x * 4 + 2, 319 >> 2, chunk_z * 4 + 2)
+        };
+        overworld.viable_structure_pos(structure::SHIPWRECK, pos) != 0 && is_oceanic(biome)
+    })
 }
 
 /// Loot table seed of a shipwreck chest. chunk_x/chunk_z are the block coordinates of the

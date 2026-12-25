@@ -1,0 +1,1797 @@
+1.21.1	1	village	-176	-448	0	
+1.21.1	1	village	-448	112	0	
+1.21.1	1	village	272	-528	0	
+1.21.1	1	village	240	128	0	
+1.21.1	1	desert_pyramid	-176	-272	0	
+1.21.1	1	desert_pyramid	-240	16	0	
+1.21.1	1	desert_pyramid	224	-496	0	
+1.21.1	1	desert_pyramid	224	160	0	
+1.21.1	1	jungle_pyramid	-480	-144	0	
+1.21.1	1	jungle_pyramid	-480	144	0	
+1.21.1	1	jungle_pyramid	288	-368	0	
+1.21.1	1	jungle_pyramid	0	288	0	
+1.21.1	1	shipwreck	-208	-320	1	shipwreck
+1.21.1	1	shipwreck	-288	176	1	shipwreck
+1.21.1	1	shipwreck	256	-288	1	shipwreck
+1.21.1	1	shipwreck	64	128	0	
+1.21.1	1	ruined_portal	-256	-576	1	ruined_portal_ocean
+1.21.1	1	ruined_portal	-384	240	1	ruined_portal_ocean
+1.21.1	1	ruined_portal	240	-640	1	ruined_portal_ocean
+1.21.1	1	ruined_portal	304	288	1	ruined_portal
+1.21.1	1	bastion_remnant	-256	-432	1	bastion_remnant
+1.21.1	1	bastion_remnant	-96	144	0	
+1.21.1	1	bastion_remnant	192	0	1	bastion_remnant
+1.21.1	1	fortress	-256	-432	0	
+1.21.1	1	fortress	-96	144	1	fortress
+1.21.1	1	fortress	336	-128	1	fortress
+1.21.1	1	fortress	192	0	0	
+1.21.1	1	buried_treasure	-231	121	0	
+1.21.1	1	buried_treasure	-167	-199	0	
+1.21.1	1	buried_treasure	-151	-135	0	
+1.21.1	1	buried_treasure	-7	105	0	
+1.21.1	1	buried_treasure	41	-39	0	
+1.21.1	1	buried_treasure	57	73	0	
+1.21.1	-4172144997902289642	village	-512	-368	1	village_savanna
+1.21.1	-4172144997902289642	village	-320	112	0	
+1.21.1	-4172144997902289642	village	208	-240	0	
+1.21.1	-4172144997902289642	village	128	352	0	
+1.21.1	-4172144997902289642	desert_pyramid	-320	-512	0	
+1.21.1	-4172144997902289642	desert_pyramid	-512	208	0	
+1.21.1	-4172144997902289642	desert_pyramid	368	-288	0	
+1.21.1	-4172144997902289642	desert_pyramid	144	224	0	
+1.21.1	-4172144997902289642	jungle_pyramid	-176	-400	0	
+1.21.1	-4172144997902289642	jungle_pyramid	-416	272	0	
+1.21.1	-4172144997902289642	jungle_pyramid	128	-160	0	
+1.21.1	-4172144997902289642	jungle_pyramid	288	352	0	
+1.21.1	-4172144997902289642	shipwreck	-336	-304	1	shipwreck
+1.21.1	-4172144997902289642	shipwreck	-352	48	1	shipwreck
+1.21.1	-4172144997902289642	shipwreck	144	-272	1	shipwreck
+1.21.1	-4172144997902289642	shipwreck	64	256	1	shipwreck
+1.21.1	-4172144997902289642	ruined_portal	-272	-320	1	ruined_portal_ocean
+1.21.1	-4172144997902289642	ruined_portal	-464	48	1	ruined_portal_ocean
+1.21.1	-4172144997902289642	ruined_portal	48	-480	1	ruined_portal_ocean
+1.21.1	-4172144997902289642	ruined_portal	272	64	1	ruined_portal_ocean
+1.21.1	-4172144997902289642	bastion_remnant	-208	192	1	bastion_remnant
+1.21.1	-4172144997902289642	bastion_remnant	48	-432	1	bastion_remnant
+1.21.1	-4172144997902289642	bastion_remnant	224	0	1	bastion_remnant
+1.21.1	-4172144997902289642	fortress	-400	-80	1	fortress
+1.21.1	-4172144997902289642	fortress	-208	192	0	
+1.21.1	-4172144997902289642	fortress	48	-432	0	
+1.21.1	-4172144997902289642	fortress	224	0	0	
+1.21.1	-4172144997902289642	buried_treasure	-103	-247	0	
+1.21.1	-4172144997902289642	buried_treasure	-103	249	0	
+1.21.1	-4172144997902289642	buried_treasure	-87	185	0	
+1.21.1	-4172144997902289642	buried_treasure	-39	57	0	
+1.21.1	-4172144997902289642	buried_treasure	25	-87	1	buried_treasure
+1.21.1	-4172144997902289642	buried_treasure	57	73	0	
+1.21.1	-4172144997902289642	buried_treasure	89	233	0	
+1.21.1	-4172144997902289642	buried_treasure	137	-87	0	
+1.21.1	-4172144997902289642	buried_treasure	137	121	0	
+1.21.1	-4172144997902289642	buried_treasure	137	137	0	
+1.21.1	-4172144997902289642	buried_treasure	169	89	0	
+1.21.1	-4172144997902289642	buried_treasure	201	-135	0	
+1.21.1	-4172144997902289642	buried_treasure	201	-103	0	
+1.21.1	-4172144997902289642	buried_treasure	201	105	0	
+1.21.1	2712756397743866543	village	-272	-480	1	village_plains
+1.21.1	2712756397743866543	village	-272	32	0	
+1.21.1	2712756397743866543	village	0	-144	0	
+1.21.1	2712756397743866543	village	192	336	0	
+1.21.1	2712756397743866543	desert_pyramid	-304	-432	0	
+1.21.1	2712756397743866543	desert_pyramid	-336	64	0	
+1.21.1	2712756397743866543	desert_pyramid	288	-448	0	
+1.21.1	2712756397743866543	desert_pyramid	224	224	0	
+1.21.1	2712756397743866543	jungle_pyramid	-160	-304	0	
+1.21.1	2712756397743866543	jungle_pyramid	-256	192	0	
+1.21.1	2712756397743866543	jungle_pyramid	48	-320	0	
+1.21.1	2712756397743866543	jungle_pyramid	304	96	0	
+1.21.1	2712756397743866543	shipwreck	-80	-96	0	
+1.21.1	2712756397743866543	shipwreck	-112	80	0	
+1.21.1	2712756397743866543	shipwreck	256	-176	0	
+1.21.1	2712756397743866543	shipwreck	176	192	1	shipwreck
+1.21.1	2712756397743866543	ruined_portal	-608	-448	1	ruined_portal
+1.21.1	2712756397743866543	ruined_portal	-592	16	1	ruined_portal
+1.21.1	2712756397743866543	ruined_portal	192	-592	1	ruined_portal_mountain
+1.21.1	2712756397743866543	ruined_portal	16	96	1	ruined_portal_ocean
+1.21.1	2712756397743866543	bastion_remnant	-240	-320	1	bastion_remnant
+1.21.1	2712756397743866543	bastion_remnant	352	-320	1	bastion_remnant
+1.21.1	2712756397743866543	bastion_remnant	128	0	1	bastion_remnant
+1.21.1	2712756397743866543	fortress	-240	-320	0	
+1.21.1	2712756397743866543	fortress	-96	128	1	fortress
+1.21.1	2712756397743866543	fortress	352	-320	0	
+1.21.1	2712756397743866543	fortress	128	0	0	
+1.21.1	2712756397743866543	buried_treasure	-199	57	0	
+1.21.1	2712756397743866543	buried_treasure	9	-7	1	buried_treasure
+1.21.1	2712756397743866543	buried_treasure	57	233	0	
+1.21.1	2712756397743866543	buried_treasure	201	-231	0	
+1.21.1	2712756397743866543	buried_treasure	217	89	0	
+1.21.1	2712756397743866543	buried_treasure	217	137	0	
+1.21.1	2712756397743866543	buried_treasure	233	185	0	
+1.21.1	123456789	village	-352	-352	0	
+1.21.1	123456789	village	-272	160	1	village_plains
+1.21.1	123456789	village	368	-208	0	
+1.21.1	123456789	village	336	368	0	
+1.21.1	123456789	desert_pyramid	-448	-160	0	
+1.21.1	123456789	desert_pyramid	-352	304	0	
+1.21.1	123456789	desert_pyramid	368	-192	0	
+1.21.1	123456789	desert_pyramid	48	80	0	
+1.21.1	123456789	jungle_pyramid	-368	-288	0	
+1.21.1	123456789	jungle_pyramid	-256	368	0	
+1.21.1	123456789	jungle_pyramid	48	-448	0	
+1.21.1	123456789	jungle_pyramid	192	208	0	
+1.21.1	123456789	shipwreck	-288	-272	0	
+1.21.1	123456789	shipwreck	-192	144	0	
+1.21.1	123456789	shipwreck	288	-256	0	
+1.21.1	123456789	shipwreck	48	48	0	
+1.21.1	123456789	ruined_portal	-560	-272	1	ruined_portal_mountain
+1.21.1	123456789	ruined_portal	-608	384	1	ruined_portal
+1.21.1	123456789	ruined_portal	304	-480	1	ruined_portal
+1.21.1	123456789	ruined_portal	384	336	1	ruined_portal
+1.21.1	123456789	bastion_remnant	16	-384	1	bastion_remnant
+1.21.1	123456789	bastion_remnant	320	16	1	bastion_remnant
+1.21.1	123456789	fortress	-160	-304	1	fortress
+1.21.1	123456789	fortress	-416	336	1	fortress
+1.21.1	123456789	fortress	16	-384	0	
+1.21.1	123456789	fortress	320	16	0	
+1.21.1	123456789	buried_treasure	-231	-247	0	
+1.21.1	123456789	buried_treasure	-183	185	0	
+1.21.1	123456789	buried_treasure	-167	-151	0	
+1.21.1	123456789	buried_treasure	-167	89	0	
+1.21.1	123456789	buried_treasure	-71	-247	0	
+1.21.1	123456789	buried_treasure	-7	233	0	
+1.21.1	123456789	buried_treasure	73	-7	0	
+1.21.1	123456789	buried_treasure	73	9	0	
+1.21.1	123456789	buried_treasure	89	9	0	
+1.21.1	123456789	buried_treasure	121	169	0	
+1.21.1	123456789	buried_treasure	153	-183	0	
+1.21.1	123456789	buried_treasure	153	-103	0	
+1.21.1	123456789	buried_treasure	217	153	0	
+1.21.1	-777	village	-240	-208	0	
+1.21.1	-777	village	-416	288	0	
+1.21.1	-777	village	128	-416	0	
+1.21.1	-777	village	288	272	0	
+1.21.1	-777	desert_pyramid	-448	-192	0	
+1.21.1	-777	desert_pyramid	-336	96	0	
+1.21.1	-777	desert_pyramid	192	-384	0	
+1.21.1	-777	desert_pyramid	240	320	0	
+1.21.1	-777	jungle_pyramid	-304	-448	0	
+1.21.1	-777	jungle_pyramid	-256	368	1	jungle_pyramid
+1.21.1	-777	jungle_pyramid	352	-256	0	
+1.21.1	-777	jungle_pyramid	320	192	0	
+1.21.1	-777	shipwreck	-256	-96	1	shipwreck
+1.21.1	-777	shipwreck	-208	0	1	shipwreck
+1.21.1	-777	shipwreck	304	-192	1	shipwreck
+1.21.1	-777	shipwreck	192	112	1	shipwreck
+1.21.1	-777	ruined_portal	-448	-512	1	ruined_portal_ocean
+1.21.1	-777	ruined_portal	-288	352	1	ruined_portal_mountain
+1.21.1	-777	ruined_portal	160	-608	1	ruined_portal_ocean
+1.21.1	-777	ruined_portal	80	144	1	ruined_portal_ocean
+1.21.1	-777	fortress	-336	-240	1	fortress
+1.21.1	-777	fortress	-144	208	1	fortress
+1.21.1	-777	fortress	16	-112	1	fortress
+1.21.1	-777	fortress	192	304	1	fortress
+1.21.1	-777	buried_treasure	-247	121	0	
+1.21.1	-777	buried_treasure	-215	-55	0	
+1.21.1	-777	buried_treasure	-167	-103	0	
+1.21.1	-777	buried_treasure	-151	-167	0	
+1.21.1	-777	buried_treasure	-119	137	0	
+1.21.1	-777	buried_treasure	-71	201	0	
+1.21.1	-777	buried_treasure	9	-87	0	
+1.21.1	-777	buried_treasure	9	201	0	
+1.21.1	-777	buried_treasure	57	-71	0	
+1.21.1	-777	buried_treasure	57	233	0	
+1.21.1	8675309	village	-304	-320	1	village_plains
+1.21.1	8675309	village	-272	352	1	village_plains
+1.21.1	8675309	village	400	-272	0	
+1.21.1	8675309	village	16	400	0	
+1.21.1	8675309	desert_pyramid	-288	-224	0	
+1.21.1	8675309	desert_pyramid	-224	208	0	
+1.21.1	8675309	desert_pyramid	240	-320	0	
+1.21.1	8675309	desert_pyramid	272	208	0	
+1.21.1	8675309	jungle_pyramid	-208	-480	0	
+1.21.1	8675309	jungle_pyramid	-464	320	0	
+1.21.1	8675309	jungle_pyramid	320	-192	0	
+1.21.1	8675309	jungle_pyramid	320	192	0	
+1.21.1	8675309	shipwreck	-96	-256	0	
+1.21.1	8675309	shipwreck	-192	80	0	
+1.21.1	8675309	shipwreck	272	-240	1	shipwreck
+1.21.1	8675309	shipwreck	304	160	1	shipwreck
+1.21.1	8675309	ruined_portal	-496	-528	1	ruined_portal
+1.21.1	8675309	ruined_portal	-416	368	1	ruined_portal_mountain
+1.21.1	8675309	ruined_portal	144	-544	1	ruined_portal_ocean
+1.21.1	8675309	ruined_portal	240	240	1	ruined_portal_ocean
+1.21.1	8675309	bastion_remnant	-112	-224	1	bastion_remnant
+1.21.1	8675309	bastion_remnant	-272	48	1	bastion_remnant
+1.21.1	8675309	bastion_remnant	192	-400	1	bastion_remnant
+1.21.1	8675309	fortress	-112	-224	0	
+1.21.1	8675309	fortress	-272	48	0	
+1.21.1	8675309	fortress	192	-400	0	
+1.21.1	8675309	fortress	272	192	1	fortress
+1.21.1	8675309	buried_treasure	-167	-71	0	
+1.21.1	8675309	buried_treasure	-151	-167	0	
+1.21.1	8675309	buried_treasure	-119	-151	0	
+1.21.1	8675309	buried_treasure	-119	169	0	
+1.21.1	8675309	buried_treasure	-71	-151	0	
+1.21.1	8675309	buried_treasure	73	73	0	
+1.21.1	8675309	buried_treasure	73	201	0	
+1.21.1	8675309	buried_treasure	121	73	0	
+1.21.1	8675309	buried_treasure	185	169	1	buried_treasure
+1.21.1	1000	village	-480	-528	1	village_snowy
+1.21.1	1000	village	-336	304	0	
+1.21.1	1000	village	368	-352	0	
+1.21.1	1000	village	208	64	0	
+1.21.1	1000	desert_pyramid	-416	-416	0	
+1.21.1	1000	desert_pyramid	-512	192	0	
+1.21.1	1000	desert_pyramid	320	-448	0	
+1.21.1	1000	desert_pyramid	320	144	0	
+1.21.1	1000	jungle_pyramid	-336	-160	0	
+1.21.1	1000	jungle_pyramid	-432	320	0	
+1.21.1	1000	jungle_pyramid	0	-192	0	
+1.21.1	1000	jungle_pyramid	16	272	0	
+1.21.1	1000	shipwreck	-144	-320	0	
+1.21.1	1000	shipwreck	-144	192	1	shipwreck
+1.21.1	1000	shipwreck	80	-368	0	
+1.21.1	1000	shipwreck	112	48	0	
+1.21.1	1000	ruined_portal	-384	-368	1	ruined_portal
+1.21.1	1000	ruined_portal	-544	336	1	ruined_portal
+1.21.1	1000	ruined_portal	176	-464	1	ruined_portal_ocean
+1.21.1	1000	ruined_portal	320	16	1	ruined_portal
+1.21.1	1000	bastion_remnant	-96	-112	0	
+1.21.1	1000	fortress	-96	-112	1	fortress
+1.21.1	1000	fortress	-240	96	1	fortress
+1.21.1	1000	fortress	352	-240	1	fortress
+1.21.1	1000	fortress	208	0	1	fortress
+1.21.1	1000	buried_treasure	-135	105	0	
+1.21.1	1000	buried_treasure	-55	-167	0	
+1.21.1	1000	buried_treasure	-23	-215	0	
+1.21.1	1000	buried_treasure	25	217	0	
+1.21.1	1000	buried_treasure	41	153	0	
+1.21.1	1000	buried_treasure	41	169	0	
+1.21.1	1000	buried_treasure	73	-71	0	
+1.21.1	1000	buried_treasure	73	-23	1	buried_treasure
+1.21.1	1000	buried_treasure	169	-167	0	
+1.21.1	1000	buried_treasure	169	-151	0	
+1.21.1	1000	buried_treasure	201	-103	0	
+1.21.1	1000	buried_treasure	201	9	0	
+1.21.1	1001	village	-528	-432	1	village_taiga
+1.21.1	1001	village	-336	400	0	
+1.21.1	1001	village	320	-256	0	
+1.21.1	1001	village	192	160	0	
+1.21.1	1001	desert_pyramid	-256	-288	0	
+1.21.1	1001	desert_pyramid	-208	320	0	
+1.21.1	1001	desert_pyramid	80	-320	0	
+1.21.1	1001	desert_pyramid	256	272	0	
+1.21.1	1001	jungle_pyramid	-176	-416	0	
+1.21.1	1001	jungle_pyramid	-432	64	0	
+1.21.1	1001	jungle_pyramid	160	-192	0	
+1.21.1	1001	jungle_pyramid	16	16	0	
+1.21.1	1001	shipwreck	-368	-192	0	
+1.21.1	1001	shipwreck	-304	192	0	
+1.21.1	1001	shipwreck	176	-240	1	shipwreck_beached
+1.21.1	1001	shipwreck	240	112	1	shipwreck_beached
+1.21.1	1001	ruined_portal	-384	-560	1	ruined_portal
+1.21.1	1001	ruined_portal	-576	80	1	ruined_portal
+1.21.1	1001	ruined_portal	192	-624	1	ruined_portal_mountain
+1.21.1	1001	ruined_portal	304	160	1	ruined_portal
+1.21.1	1001	bastion_remnant	-288	-96	1	bastion_remnant
+1.21.1	1001	bastion_remnant	144	-128	1	bastion_remnant
+1.21.1	1001	fortress	-288	-96	0	
+1.21.1	1001	fortress	-272	64	1	fortress
+1.21.1	1001	fortress	144	-128	0	
+1.21.1	1001	fortress	176	240	1	fortress
+1.21.1	1001	buried_treasure	-135	105	0	
+1.21.1	1001	buried_treasure	-55	-167	0	
+1.21.1	1001	buried_treasure	-23	-215	0	
+1.21.1	1001	buried_treasure	25	217	0	
+1.21.1	1001	buried_treasure	41	153	0	
+1.21.1	1001	buried_treasure	41	169	0	
+1.21.1	1001	buried_treasure	73	-71	0	
+1.21.1	1001	buried_treasure	73	-23	0	
+1.21.1	1001	buried_treasure	169	-167	0	
+1.21.1	1001	buried_treasure	169	-151	0	
+1.21.1	1001	buried_treasure	201	-103	1	buried_treasure
+1.21.1	1001	buried_treasure	201	9	0	
+1.21.1	1002	village	-528	-336	0	
+1.21.1	1002	village	-320	80	0	
+1.21.1	1002	village	320	-544	0	
+1.21.1	1002	village	224	256	0	
+1.21.1	1002	desert_pyramid	-336	-160	0	
+1.21.1	1002	desert_pyramid	-432	320	0	
+1.21.1	1002	desert_pyramid	0	-192	0	
+1.21.1	1002	desert_pyramid	16	272	0	
+1.21.1	1002	jungle_pyramid	-240	-224	0	
+1.21.1	1002	jungle_pyramid	-288	176	0	
+1.21.1	1002	jungle_pyramid	160	-448	0	
+1.21.1	1002	jungle_pyramid	176	144	0	
+1.21.1	1002	shipwreck	-256	-128	0	
+1.21.1	1002	shipwreck	-208	0	0	
+1.21.1	1002	shipwreck	304	-384	0	
+1.21.1	1002	shipwreck	0	240	1	shipwreck
+1.21.1	1002	ruined_portal	-400	-400	1	ruined_portal_jungle
+1.21.1	1002	ruined_portal	-560	320	1	ruined_portal
+1.21.1	1002	ruined_portal	160	-480	1	ruined_portal_desert
+1.21.1	1002	ruined_portal	304	368	1	ruined_portal
+1.21.1	1002	bastion_remnant	-160	256	1	bastion_remnant
+1.21.1	1002	bastion_remnant	112	-256	1	bastion_remnant
+1.21.1	1002	bastion_remnant	288	64	1	bastion_remnant
+1.21.1	1002	fortress	-336	-128	1	fortress
+1.21.1	1002	fortress	-160	256	0	
+1.21.1	1002	fortress	112	-256	0	
+1.21.1	1002	fortress	288	64	0	
+1.21.1	1002	buried_treasure	-135	105	0	
+1.21.1	1002	buried_treasure	-55	-167	0	
+1.21.1	1002	buried_treasure	-23	-215	0	
+1.21.1	1002	buried_treasure	25	217	0	
+1.21.1	1002	buried_treasure	41	153	0	
+1.21.1	1002	buried_treasure	73	-71	0	
+1.21.1	1002	buried_treasure	73	-23	0	
+1.21.1	1002	buried_treasure	169	-167	1	buried_treasure
+1.21.1	1002	buried_treasure	169	-151	1	buried_treasure
+1.21.1	1002	buried_treasure	201	-103	0	
+1.21.1	1002	buried_treasure	201	9	0	
+1.21.1	1007	village	-176	-288	0	
+1.21.1	1007	village	-352	176	0	
+1.21.1	1007	village	320	-448	0	
+1.21.1	1007	village	192	384	1	village_plains
+1.21.1	1007	desert_pyramid	-384	-224	0	
+1.21.1	1007	desert_pyramid	-208	48	0	
+1.21.1	1007	desert_pyramid	0	-192	0	
+1.21.1	1007	desert_pyramid	144	256	0	
+1.21.1	1007	jungle_pyramid	-240	-480	0	
+1.21.1	1007	jungle_pyramid	-512	304	0	
+1.21.1	1007	jungle_pyramid	144	-336	0	
+1.21.1	1007	jungle_pyramid	224	128	1	jungle_pyramid
+1.21.1	1007	shipwreck	-160	-208	1	shipwreck
+1.21.1	1007	shipwreck	-112	0	0	
+1.21.1	1007	shipwreck	96	-320	0	
+1.21.1	1007	shipwreck	96	48	0	
+1.21.1	1007	ruined_portal	-352	-512	1	ruined_portal_ocean
+1.21.1	1007	ruined_portal	-480	256	1	ruined_portal_ocean
+1.21.1	1007	ruined_portal	208	-608	1	ruined_portal
+1.21.1	1007	ruined_portal	272	48	1	ruined_portal
+1.21.1	1007	bastion_remnant	-352	272	0	
+1.21.1	1007	bastion_remnant	288	-352	1	bastion_remnant
+1.21.1	1007	bastion_remnant	96	176	1	bastion_remnant
+1.21.1	1007	fortress	-368	-160	1	fortress
+1.21.1	1007	fortress	-352	272	1	fortress
+1.21.1	1007	fortress	288	-352	0	
+1.21.1	1007	fortress	96	176	0	
+1.21.1	1007	buried_treasure	-135	25	0	
+1.21.1	1007	buried_treasure	-135	105	0	
+1.21.1	1007	buried_treasure	-55	-167	0	
+1.21.1	1007	buried_treasure	9	25	0	
+1.21.1	1007	buried_treasure	41	153	0	
+1.21.1	1007	buried_treasure	73	-71	0	
+1.21.1	1007	buried_treasure	73	-23	0	
+1.21.1	1007	buried_treasure	153	25	0	
+1.21.1	1007	buried_treasure	169	-167	0	
+1.21.1	1007	buried_treasure	169	-151	0	
+1.21.1	1007	buried_treasure	201	9	0	
+1.21.1	1019	village	-256	-288	0	
+1.21.1	1019	village	-256	192	1	village_plains
+1.21.1	1019	village	48	-480	0	
+1.21.1	1019	village	288	400	0	
+1.21.1	1019	desert_pyramid	-480	-352	0	
+1.21.1	1019	desert_pyramid	-400	304	0	
+1.21.1	1019	desert_pyramid	16	-448	0	
+1.21.1	1019	desert_pyramid	64	256	0	
+1.21.1	1019	jungle_pyramid	-224	-480	1	jungle_pyramid
+1.21.1	1019	jungle_pyramid	-320	176	0	
+1.21.1	1019	jungle_pyramid	160	-320	0	
+1.21.1	1019	jungle_pyramid	128	128	0	
+1.21.1	1019	shipwreck	-384	-336	0	
+1.21.1	1019	shipwreck	-384	80	0	
+1.21.1	1019	shipwreck	240	-176	0	
+1.21.1	1019	shipwreck	144	112	0	
+1.21.1	1019	ruined_portal	-528	-448	1	ruined_portal_jungle
+1.21.1	1019	ruined_portal	-528	176	1	ruined_portal
+1.21.1	1019	ruined_portal	32	-528	1	ruined_portal_jungle
+1.21.1	1019	ruined_portal	96	128	1	ruined_portal
+1.21.1	1019	bastion_remnant	-304	16	1	bastion_remnant
+1.21.1	1019	bastion_remnant	192	-288	1	bastion_remnant
+1.21.1	1019	bastion_remnant	304	352	1	bastion_remnant
+1.21.1	1019	fortress	-256	-160	1	fortress
+1.21.1	1019	fortress	-304	16	0	
+1.21.1	1019	fortress	192	-288	0	
+1.21.1	1019	fortress	304	352	0	
+1.21.1	1019	buried_treasure	-135	-215	0	
+1.21.1	1019	buried_treasure	-135	105	0	
+1.21.1	1019	buried_treasure	-23	-215	0	
+1.21.1	1019	buried_treasure	9	25	0	
+1.21.1	1019	buried_treasure	25	121	0	
+1.21.1	1019	buried_treasure	41	169	0	
+1.21.1	1019	buried_treasure	73	-23	0	
+1.21.1	1019	buried_treasure	153	25	0	
+1.21.1	1019	buried_treasure	169	-167	0	
+1.21.1	1019	buried_treasure	169	-151	0	
+1.21.1	1019	buried_treasure	201	9	0	
+1.21.1	1023	village	-480	-288	0	
+1.21.1	1023	village	-288	192	0	
+1.21.1	1023	village	16	-448	0	
+1.21.1	1023	village	256	400	0	
+1.21.1	1023	desert_pyramid	-144	-224	0	
+1.21.1	1023	desert_pyramid	-176	288	0	
+1.21.1	1023	desert_pyramid	240	-448	0	
+1.21.1	1023	desert_pyramid	0	16	0	
+1.21.1	1023	jungle_pyramid	-384	-480	0	
+1.21.1	1023	jungle_pyramid	-480	160	0	
+1.21.1	1023	jungle_pyramid	16	-320	0	
+1.21.1	1023	jungle_pyramid	80	144	0	
+1.21.1	1023	shipwreck	-304	-336	0	
+1.21.1	1023	shipwreck	-352	144	0	
+1.21.1	1023	shipwreck	272	-112	0	
+1.21.1	1023	shipwreck	176	176	0	
+1.21.1	1023	ruined_portal	-496	-384	1	ruined_portal
+1.21.1	1023	ruined_portal	-496	240	1	ruined_portal_mountain
+1.21.1	1023	ruined_portal	64	-464	1	ruined_portal_jungle
+1.21.1	1023	ruined_portal	128	192	1	ruined_portal
+1.21.1	1023	bastion_remnant	-416	-384	1	bastion_remnant
+1.21.1	1023	bastion_remnant	-96	160	1	bastion_remnant
+1.21.1	1023	bastion_remnant	176	-80	0	
+1.21.1	1023	fortress	-416	-384	0	
+1.21.1	1023	fortress	-96	160	0	
+1.21.1	1023	fortress	176	-80	1	fortress
+1.21.1	1023	fortress	160	128	1	fortress
+1.21.1	1023	buried_treasure	-135	-215	0	
+1.21.1	1023	buried_treasure	-135	105	0	
+1.21.1	1023	buried_treasure	-55	-167	0	
+1.21.1	1023	buried_treasure	-55	89	0	
+1.21.1	1023	buried_treasure	-23	-215	0	
+1.21.1	1023	buried_treasure	9	25	0	
+1.21.1	1023	buried_treasure	41	169	0	
+1.21.1	1023	buried_treasure	73	-23	0	
+1.21.1	1023	buried_treasure	153	25	0	
+1.21.1	1023	buried_treasure	169	-167	0	
+1.21.1	1023	buried_treasure	169	-151	0	
+1.21.1	1023	buried_treasure	201	9	0	
+1.21.1	1032	village	-544	-192	1	village_desert
+1.21.1	1032	village	-144	288	1	village_desert
+1.21.1	1032	village	128	-336	1	village_savanna
+1.21.1	1032	village	384	96	0	
+1.21.1	1032	desert_pyramid	-464	-480	0	
+1.21.1	1032	desert_pyramid	-224	48	1	desert_pyramid
+1.21.1	1032	desert_pyramid	208	-464	0	
+1.21.1	1032	desert_pyramid	224	0	0	
+1.21.1	1032	jungle_pyramid	-384	-352	0	
+1.21.1	1032	jungle_pyramid	-160	304	0	
+1.21.1	1032	jungle_pyramid	288	-336	0	
+1.21.1	1032	jungle_pyramid	304	256	0	
+1.21.1	1032	shipwreck	-176	-272	0	
+1.21.1	1032	shipwreck	-192	64	0	
+1.21.1	1032	shipwreck	48	-192	0	
+1.21.1	1032	shipwreck	64	240	0	
+1.21.1	1032	ruined_portal	-544	-256	1	ruined_portal_jungle
+1.21.1	1032	ruined_portal	-288	64	1	ruined_portal_desert
+1.21.1	1032	ruined_portal	64	-336	1	ruined_portal
+1.21.1	1032	ruined_portal	208	128	1	ruined_portal
+1.21.1	1032	bastion_remnant	-256	-176	1	bastion_remnant
+1.21.1	1032	bastion_remnant	-288	208	1	bastion_remnant
+1.21.1	1032	bastion_remnant	192	-288	1	bastion_remnant
+1.21.1	1032	bastion_remnant	160	128	1	bastion_remnant
+1.21.1	1032	fortress	-256	-176	0	
+1.21.1	1032	fortress	-288	208	0	
+1.21.1	1032	fortress	192	-288	0	
+1.21.1	1032	fortress	160	128	0	
+1.21.1	1032	buried_treasure	-135	-215	0	
+1.21.1	1032	buried_treasure	-135	105	0	
+1.21.1	1032	buried_treasure	-55	-167	0	
+1.21.1	1032	buried_treasure	-55	89	0	
+1.21.1	1032	buried_treasure	-23	-215	0	
+1.21.1	1032	buried_treasure	9	25	0	
+1.21.1	1032	buried_treasure	73	-71	0	
+1.21.1	1032	buried_treasure	73	-23	0	
+1.21.1	1032	buried_treasure	153	25	1	buried_treasure
+1.21.1	1032	buried_treasure	169	-151	0	
+1.21.1	1032	buried_treasure	201	9	0	
+1.21.1	1034	village	-160	-384	1	village_desert
+1.21.1	1034	village	-544	96	1	village_desert
+1.21.1	1034	village	96	-144	0	
+1.21.1	1034	village	400	288	0	
+1.21.1	1034	desert_pyramid	-384	-352	1	desert_pyramid
+1.21.1	1034	desert_pyramid	-160	304	1	desert_pyramid
+1.21.1	1034	desert_pyramid	288	-336	0	
+1.21.1	1034	desert_pyramid	304	256	0	
+1.21.1	1034	jungle_pyramid	-336	-240	0	
+1.21.1	1034	jungle_pyramid	-384	48	0	
+1.21.1	1034	jungle_pyramid	48	-208	0	
+1.21.1	1034	jungle_pyramid	64	0	0	
+1.21.1	1034	shipwreck	-288	-272	0	
+1.21.1	1034	shipwreck	-256	208	0	
+1.21.1	1034	shipwreck	256	-320	1	shipwreck
+1.21.1	1034	shipwreck	272	112	0	
+1.21.1	1034	ruined_portal	-560	-272	1	ruined_portal_desert
+1.21.1	1034	ruined_portal	-304	32	1	ruined_portal_desert
+1.21.1	1034	ruined_portal	48	-384	1	ruined_portal_ocean
+1.21.1	1034	ruined_portal	192	112	1	ruined_portal_mountain
+1.21.1	1034	bastion_remnant	-112	-192	1	bastion_remnant
+1.21.1	1034	bastion_remnant	336	-224	0	
+1.21.1	1034	bastion_remnant	240	192	1	bastion_remnant
+1.21.1	1034	fortress	-112	-192	0	
+1.21.1	1034	fortress	-208	16	1	fortress
+1.21.1	1034	fortress	336	-224	1	fortress
+1.21.1	1034	fortress	240	192	0	
+1.21.1	1034	buried_treasure	-135	-215	0	
+1.21.1	1034	buried_treasure	-135	105	0	
+1.21.1	1034	buried_treasure	-55	-167	0	
+1.21.1	1034	buried_treasure	-55	89	0	
+1.21.1	1034	buried_treasure	-23	-215	0	
+1.21.1	1034	buried_treasure	9	25	0	
+1.21.1	1034	buried_treasure	73	-23	0	
+1.21.1	1034	buried_treasure	121	-23	0	
+1.21.1	1034	buried_treasure	121	185	0	
+1.21.1	1034	buried_treasure	153	25	0	
+1.21.1	1034	buried_treasure	201	9	0	
+1.21.1	1040	village	-416	-176	0	
+1.21.1	1040	village	-208	288	0	
+1.21.1	1040	village	80	-336	0	
+1.21.1	1040	village	288	0	1	village_desert
+1.21.1	1040	desert_pyramid	-496	-240	0	
+1.21.1	1040	desert_pyramid	-160	48	0	
+1.21.1	1040	desert_pyramid	288	-208	0	
+1.21.1	1040	desert_pyramid	240	208	0	
+1.21.1	1040	jungle_pyramid	-416	-496	0	
+1.21.1	1040	jungle_pyramid	-464	304	0	
+1.21.1	1040	jungle_pyramid	352	-336	0	
+1.21.1	1040	jungle_pyramid	320	80	0	
+1.21.1	1040	shipwreck	-144	-288	1	shipwreck
+1.21.1	1040	shipwreck	-80	16	1	shipwreck
+1.21.1	1040	shipwreck	112	-384	1	shipwreck
+1.21.1	1040	shipwreck	128	48	0	
+1.21.1	1040	ruined_portal	-464	-496	1	ruined_portal_ocean
+1.21.1	1040	ruined_portal	-624	192	1	ruined_portal_desert
+1.21.1	1040	ruined_portal	256	-336	1	ruined_portal_desert
+1.21.1	1040	ruined_portal	160	384	1	ruined_portal_desert
+1.21.1	1040	bastion_remnant	-80	192	1	bastion_remnant
+1.21.1	1040	bastion_remnant	96	-336	1	bastion_remnant
+1.21.1	1040	fortress	-192	-256	1	fortress
+1.21.1	1040	fortress	-80	192	0	
+1.21.1	1040	fortress	96	-336	0	
+1.21.1	1040	fortress	224	32	1	fortress
+1.21.1	1040	buried_treasure	-135	-215	0	
+1.21.1	1040	buried_treasure	-135	105	0	
+1.21.1	1040	buried_treasure	-55	89	0	
+1.21.1	1040	buried_treasure	-23	-215	0	
+1.21.1	1040	buried_treasure	9	-39	0	
+1.21.1	1040	buried_treasure	9	25	0	
+1.21.1	1040	buried_treasure	25	121	0	
+1.21.1	1040	buried_treasure	73	-23	0	
+1.21.1	1040	buried_treasure	121	-23	0	
+1.21.1	1040	buried_treasure	121	185	0	
+1.21.1	1040	buried_treasure	153	25	0	
+1.21.1	1040	buried_treasure	169	-167	0	
+1.21.1	1058	village	-336	-400	1	village_desert
+1.21.1	1058	village	-352	32	0	
+1.21.1	1058	village	144	-144	1	village_desert
+1.21.1	1058	village	0	224	0	
+1.21.1	1058	desert_pyramid	-176	-352	0	
+1.21.1	1058	desert_pyramid	-384	112	0	
+1.21.1	1058	desert_pyramid	224	-336	1	desert_pyramid
+1.21.1	1058	desert_pyramid	176	80	1	desert_pyramid
+1.21.1	1058	jungle_pyramid	-416	-224	0	
+1.21.1	1058	jungle_pyramid	-224	240	0	
+1.21.1	1058	jungle_pyramid	272	-224	0	
+1.21.1	1058	jungle_pyramid	336	336	0	
+1.21.1	1058	shipwreck	-80	-352	0	
+1.21.1	1058	shipwreck	-80	0	1	shipwreck
+1.21.1	1058	shipwreck	192	-128	0	
+1.21.1	1058	shipwreck	160	176	0	
+1.21.1	1058	ruined_portal	-592	-400	1	ruined_portal_ocean
+1.21.1	1058	ruined_portal	-624	128	1	ruined_portal_ocean
+1.21.1	1058	ruined_portal	0	-544	1	ruined_portal_desert
+1.21.1	1058	ruined_portal	0	80	1	ruined_portal_ocean
+1.21.1	1058	bastion_remnant	-416	128	1	bastion_remnant
+1.21.1	1058	bastion_remnant	256	240	1	bastion_remnant
+1.21.1	1058	fortress	-112	-128	1	fortress
+1.21.1	1058	fortress	-416	128	0	
+1.21.1	1058	fortress	128	-192	1	fortress
+1.21.1	1058	fortress	256	240	0	
+1.21.1	1058	buried_treasure	-183	25	0	
+1.21.1	1058	buried_treasure	-135	-215	0	
+1.21.1	1058	buried_treasure	-135	105	0	
+1.21.1	1058	buried_treasure	-55	89	0	
+1.21.1	1058	buried_treasure	-23	-215	0	
+1.21.1	1058	buried_treasure	-23	249	0	
+1.21.1	1058	buried_treasure	9	25	0	
+1.21.1	1058	buried_treasure	25	121	0	
+1.21.1	1058	buried_treasure	121	185	0	
+1.21.1	1058	buried_treasure	153	25	0	
+1.21.1	1058	buried_treasure	201	9	0	
+1.21.1	1058	buried_treasure	201	41	0	
+1.21.1	1058	buried_treasure	233	-39	0	
+1.21.4	1	village	-176	-448	0	
+1.21.4	1	village	-448	112	0	
+1.21.4	1	village	272	-528	0	
+1.21.4	1	village	240	128	0	
+1.21.4	1	desert_pyramid	-176	-272	0	
+1.21.4	1	desert_pyramid	-240	16	0	
+1.21.4	1	desert_pyramid	224	-496	0	
+1.21.4	1	desert_pyramid	224	160	0	
+1.21.4	1	jungle_pyramid	-480	-144	0	
+1.21.4	1	jungle_pyramid	-480	144	0	
+1.21.4	1	jungle_pyramid	288	-368	0	
+1.21.4	1	jungle_pyramid	0	288	0	
+1.21.4	1	shipwreck	-208	-320	1	shipwreck
+1.21.4	1	shipwreck	-288	176	1	shipwreck
+1.21.4	1	shipwreck	256	-288	1	shipwreck
+1.21.4	1	shipwreck	64	128	0	
+1.21.4	1	ruined_portal	-256	-576	1	ruined_portal_ocean
+1.21.4	1	ruined_portal	-384	240	1	ruined_portal_ocean
+1.21.4	1	ruined_portal	240	-640	1	ruined_portal_ocean
+1.21.4	1	ruined_portal	304	288	1	ruined_portal
+1.21.4	1	bastion_remnant	-256	-432	1	bastion_remnant
+1.21.4	1	bastion_remnant	-96	144	0	
+1.21.4	1	bastion_remnant	192	0	1	bastion_remnant
+1.21.4	1	fortress	-256	-432	0	
+1.21.4	1	fortress	-96	144	1	fortress
+1.21.4	1	fortress	336	-128	1	fortress
+1.21.4	1	fortress	192	0	0	
+1.21.4	1	buried_treasure	-231	121	0	
+1.21.4	1	buried_treasure	-167	-199	0	
+1.21.4	1	buried_treasure	-151	-135	0	
+1.21.4	1	buried_treasure	-7	105	0	
+1.21.4	1	buried_treasure	41	-39	0	
+1.21.4	1	buried_treasure	57	73	0	
+1.21.4	-4172144997902289642	village	-512	-368	1	village_savanna
+1.21.4	-4172144997902289642	village	-320	112	0	
+1.21.4	-4172144997902289642	village	208	-240	0	
+1.21.4	-4172144997902289642	village	128	352	0	
+1.21.4	-4172144997902289642	desert_pyramid	-320	-512	0	
+1.21.4	-4172144997902289642	desert_pyramid	-512	208	0	
+1.21.4	-4172144997902289642	desert_pyramid	368	-288	0	
+1.21.4	-4172144997902289642	desert_pyramid	144	224	0	
+1.21.4	-4172144997902289642	jungle_pyramid	-176	-400	0	
+1.21.4	-4172144997902289642	jungle_pyramid	-416	272	0	
+1.21.4	-4172144997902289642	jungle_pyramid	128	-160	0	
+1.21.4	-4172144997902289642	jungle_pyramid	288	352	0	
+1.21.4	-4172144997902289642	shipwreck	-336	-304	1	shipwreck
+1.21.4	-4172144997902289642	shipwreck	-352	48	1	shipwreck
+1.21.4	-4172144997902289642	shipwreck	144	-272	1	shipwreck
+1.21.4	-4172144997902289642	shipwreck	64	256	1	shipwreck
+1.21.4	-4172144997902289642	ruined_portal	-272	-320	1	ruined_portal_ocean
+1.21.4	-4172144997902289642	ruined_portal	-464	48	1	ruined_portal_ocean
+1.21.4	-4172144997902289642	ruined_portal	48	-480	1	ruined_portal_ocean
+1.21.4	-4172144997902289642	ruined_portal	272	64	1	ruined_portal_ocean
+1.21.4	-4172144997902289642	bastion_remnant	-208	192	1	bastion_remnant
+1.21.4	-4172144997902289642	bastion_remnant	48	-432	1	bastion_remnant
+1.21.4	-4172144997902289642	bastion_remnant	224	0	1	bastion_remnant
+1.21.4	-4172144997902289642	fortress	-400	-80	1	fortress
+1.21.4	-4172144997902289642	fortress	-208	192	0	
+1.21.4	-4172144997902289642	fortress	48	-432	0	
+1.21.4	-4172144997902289642	fortress	224	0	0	
+1.21.4	-4172144997902289642	buried_treasure	-103	-247	0	
+1.21.4	-4172144997902289642	buried_treasure	-103	249	0	
+1.21.4	-4172144997902289642	buried_treasure	-87	185	0	
+1.21.4	-4172144997902289642	buried_treasure	-39	57	0	
+1.21.4	-4172144997902289642	buried_treasure	25	-87	1	buried_treasure
+1.21.4	-4172144997902289642	buried_treasure	57	73	0	
+1.21.4	-4172144997902289642	buried_treasure	89	233	0	
+1.21.4	-4172144997902289642	buried_treasure	137	-87	0	
+1.21.4	-4172144997902289642	buried_treasure	137	121	0	
+1.21.4	-4172144997902289642	buried_treasure	137	137	0	
+1.21.4	-4172144997902289642	buried_treasure	169	89	0	
+1.21.4	-4172144997902289642	buried_treasure	201	-135	0	
+1.21.4	-4172144997902289642	buried_treasure	201	-103	0	
+1.21.4	-4172144997902289642	buried_treasure	201	105	0	
+1.21.4	2712756397743866543	village	-272	-480	1	village_plains
+1.21.4	2712756397743866543	village	-272	32	0	
+1.21.4	2712756397743866543	village	0	-144	0	
+1.21.4	2712756397743866543	village	192	336	0	
+1.21.4	2712756397743866543	desert_pyramid	-304	-432	0	
+1.21.4	2712756397743866543	desert_pyramid	-336	64	0	
+1.21.4	2712756397743866543	desert_pyramid	288	-448	0	
+1.21.4	2712756397743866543	desert_pyramid	224	224	0	
+1.21.4	2712756397743866543	jungle_pyramid	-160	-304	0	
+1.21.4	2712756397743866543	jungle_pyramid	-256	192	0	
+1.21.4	2712756397743866543	jungle_pyramid	48	-320	0	
+1.21.4	2712756397743866543	jungle_pyramid	304	96	0	
+1.21.4	2712756397743866543	shipwreck	-80	-96	0	
+1.21.4	2712756397743866543	shipwreck	-112	80	0	
+1.21.4	2712756397743866543	shipwreck	256	-176	0	
+1.21.4	2712756397743866543	shipwreck	176	192	1	shipwreck
+1.21.4	2712756397743866543	ruined_portal	-608	-448	1	ruined_portal
+1.21.4	2712756397743866543	ruined_portal	-592	16	1	ruined_portal
+1.21.4	2712756397743866543	ruined_portal	192	-592	1	ruined_portal_mountain
+1.21.4	2712756397743866543	ruined_portal	16	96	1	ruined_portal_ocean
+1.21.4	2712756397743866543	bastion_remnant	-240	-320	1	bastion_remnant
+1.21.4	2712756397743866543	bastion_remnant	352	-320	1	bastion_remnant
+1.21.4	2712756397743866543	bastion_remnant	128	0	1	bastion_remnant
+1.21.4	2712756397743866543	fortress	-240	-320	0	
+1.21.4	2712756397743866543	fortress	-96	128	1	fortress
+1.21.4	2712756397743866543	fortress	352	-320	0	
+1.21.4	2712756397743866543	fortress	128	0	0	
+1.21.4	2712756397743866543	buried_treasure	-199	57	0	
+1.21.4	2712756397743866543	buried_treasure	9	-7	1	buried_treasure
+1.21.4	2712756397743866543	buried_treasure	57	233	0	
+1.21.4	2712756397743866543	buried_treasure	201	-231	0	
+1.21.4	2712756397743866543	buried_treasure	217	89	0	
+1.21.4	2712756397743866543	buried_treasure	217	137	0	
+1.21.4	2712756397743866543	buried_treasure	233	185	0	
+1.21.4	123456789	village	-352	-352	0	
+1.21.4	123456789	village	-272	160	1	village_plains
+1.21.4	123456789	village	368	-208	0	
+1.21.4	123456789	village	336	368	0	
+1.21.4	123456789	desert_pyramid	-448	-160	0	
+1.21.4	123456789	desert_pyramid	-352	304	0	
+1.21.4	123456789	desert_pyramid	368	-192	0	
+1.21.4	123456789	desert_pyramid	48	80	0	
+1.21.4	123456789	jungle_pyramid	-368	-288	0	
+1.21.4	123456789	jungle_pyramid	-256	368	0	
+1.21.4	123456789	jungle_pyramid	48	-448	0	
+1.21.4	123456789	jungle_pyramid	192	208	0	
+1.21.4	123456789	shipwreck	-288	-272	0	
+1.21.4	123456789	shipwreck	-192	144	0	
+1.21.4	123456789	shipwreck	288	-256	0	
+1.21.4	123456789	shipwreck	48	48	0	
+1.21.4	123456789	ruined_portal	-560	-272	1	ruined_portal_mountain
+1.21.4	123456789	ruined_portal	-608	384	1	ruined_portal
+1.21.4	123456789	ruined_portal	304	-480	1	ruined_portal
+1.21.4	123456789	ruined_portal	384	336	1	ruined_portal
+1.21.4	123456789	bastion_remnant	16	-384	1	bastion_remnant
+1.21.4	123456789	bastion_remnant	320	16	1	bastion_remnant
+1.21.4	123456789	fortress	-160	-304	1	fortress
+1.21.4	123456789	fortress	-416	336	1	fortress
+1.21.4	123456789	fortress	16	-384	0	
+1.21.4	123456789	fortress	320	16	0	
+1.21.4	123456789	buried_treasure	-231	-247	0	
+1.21.4	123456789	buried_treasure	-183	185	0	
+1.21.4	123456789	buried_treasure	-167	-151	0	
+1.21.4	123456789	buried_treasure	-167	89	0	
+1.21.4	123456789	buried_treasure	-71	-247	0	
+1.21.4	123456789	buried_treasure	-7	233	0	
+1.21.4	123456789	buried_treasure	73	-7	0	
+1.21.4	123456789	buried_treasure	73	9	0	
+1.21.4	123456789	buried_treasure	89	9	0	
+1.21.4	123456789	buried_treasure	121	169	0	
+1.21.4	123456789	buried_treasure	153	-183	0	
+1.21.4	123456789	buried_treasure	153	-103	0	
+1.21.4	123456789	buried_treasure	217	153	0	
+1.21.4	-777	village	-240	-208	0	
+1.21.4	-777	village	-416	288	0	
+1.21.4	-777	village	128	-416	0	
+1.21.4	-777	village	288	272	0	
+1.21.4	-777	desert_pyramid	-448	-192	0	
+1.21.4	-777	desert_pyramid	-336	96	0	
+1.21.4	-777	desert_pyramid	192	-384	0	
+1.21.4	-777	desert_pyramid	240	320	0	
+1.21.4	-777	jungle_pyramid	-304	-448	0	
+1.21.4	-777	jungle_pyramid	-256	368	1	jungle_pyramid
+1.21.4	-777	jungle_pyramid	352	-256	0	
+1.21.4	-777	jungle_pyramid	320	192	0	
+1.21.4	-777	shipwreck	-256	-96	1	shipwreck
+1.21.4	-777	shipwreck	-208	0	1	shipwreck
+1.21.4	-777	shipwreck	304	-192	1	shipwreck
+1.21.4	-777	shipwreck	192	112	1	shipwreck
+1.21.4	-777	ruined_portal	-448	-512	1	ruined_portal_ocean
+1.21.4	-777	ruined_portal	-288	352	1	ruined_portal_mountain
+1.21.4	-777	ruined_portal	160	-608	1	ruined_portal_ocean
+1.21.4	-777	ruined_portal	80	144	1	ruined_portal_ocean
+1.21.4	-777	fortress	-336	-240	1	fortress
+1.21.4	-777	fortress	-144	208	1	fortress
+1.21.4	-777	fortress	16	-112	1	fortress
+1.21.4	-777	fortress	192	304	1	fortress
+1.21.4	-777	buried_treasure	-247	121	0	
+1.21.4	-777	buried_treasure	-215	-55	0	
+1.21.4	-777	buried_treasure	-167	-103	0	
+1.21.4	-777	buried_treasure	-151	-167	0	
+1.21.4	-777	buried_treasure	-119	137	0	
+1.21.4	-777	buried_treasure	-71	201	0	
+1.21.4	-777	buried_treasure	9	-87	0	
+1.21.4	-777	buried_treasure	9	201	0	
+1.21.4	-777	buried_treasure	57	-71	0	
+1.21.4	-777	buried_treasure	57	233	0	
+1.21.4	8675309	village	-304	-320	1	village_plains
+1.21.4	8675309	village	-272	352	1	village_plains
+1.21.4	8675309	village	400	-272	0	
+1.21.4	8675309	village	16	400	0	
+1.21.4	8675309	desert_pyramid	-288	-224	0	
+1.21.4	8675309	desert_pyramid	-224	208	0	
+1.21.4	8675309	desert_pyramid	240	-320	0	
+1.21.4	8675309	desert_pyramid	272	208	0	
+1.21.4	8675309	jungle_pyramid	-208	-480	0	
+1.21.4	8675309	jungle_pyramid	-464	320	0	
+1.21.4	8675309	jungle_pyramid	320	-192	0	
+1.21.4	8675309	jungle_pyramid	320	192	0	
+1.21.4	8675309	shipwreck	-96	-256	0	
+1.21.4	8675309	shipwreck	-192	80	0	
+1.21.4	8675309	shipwreck	272	-240	1	shipwreck
+1.21.4	8675309	shipwreck	304	160	1	shipwreck
+1.21.4	8675309	ruined_portal	-496	-528	1	ruined_portal
+1.21.4	8675309	ruined_portal	-416	368	1	ruined_portal_mountain
+1.21.4	8675309	ruined_portal	144	-544	1	ruined_portal_ocean
+1.21.4	8675309	ruined_portal	240	240	1	ruined_portal_ocean
+1.21.4	8675309	bastion_remnant	-112	-224	1	bastion_remnant
+1.21.4	8675309	bastion_remnant	-272	48	1	bastion_remnant
+1.21.4	8675309	bastion_remnant	192	-400	1	bastion_remnant
+1.21.4	8675309	fortress	-112	-224	0	
+1.21.4	8675309	fortress	-272	48	0	
+1.21.4	8675309	fortress	192	-400	0	
+1.21.4	8675309	fortress	272	192	1	fortress
+1.21.4	8675309	buried_treasure	-167	-71	0	
+1.21.4	8675309	buried_treasure	-151	-167	0	
+1.21.4	8675309	buried_treasure	-119	-151	0	
+1.21.4	8675309	buried_treasure	-119	169	0	
+1.21.4	8675309	buried_treasure	-71	-151	0	
+1.21.4	8675309	buried_treasure	73	73	0	
+1.21.4	8675309	buried_treasure	73	201	0	
+1.21.4	8675309	buried_treasure	121	73	0	
+1.21.4	8675309	buried_treasure	185	169	1	buried_treasure
+1.21.4	1000	village	-480	-528	1	village_snowy
+1.21.4	1000	village	-336	304	0	
+1.21.4	1000	village	368	-352	0	
+1.21.4	1000	village	208	64	0	
+1.21.4	1000	desert_pyramid	-416	-416	0	
+1.21.4	1000	desert_pyramid	-512	192	0	
+1.21.4	1000	desert_pyramid	320	-448	0	
+1.21.4	1000	desert_pyramid	320	144	0	
+1.21.4	1000	jungle_pyramid	-336	-160	0	
+1.21.4	1000	jungle_pyramid	-432	320	0	
+1.21.4	1000	jungle_pyramid	0	-192	0	
+1.21.4	1000	jungle_pyramid	16	272	0	
+1.21.4	1000	shipwreck	-144	-320	0	
+1.21.4	1000	shipwreck	-144	192	1	shipwreck
+1.21.4	1000	shipwreck	80	-368	0	
+1.21.4	1000	shipwreck	112	48	0	
+1.21.4	1000	ruined_portal	-384	-368	1	ruined_portal
+1.21.4	1000	ruined_portal	-544	336	1	ruined_portal
+1.21.4	1000	ruined_portal	176	-464	1	ruined_portal_ocean
+1.21.4	1000	ruined_portal	320	16	1	ruined_portal
+1.21.4	1000	bastion_remnant	-96	-112	0	
+1.21.4	1000	fortress	-96	-112	1	fortress
+1.21.4	1000	fortress	-240	96	1	fortress
+1.21.4	1000	fortress	352	-240	1	fortress
+1.21.4	1000	fortress	208	0	1	fortress
+1.21.4	1000	buried_treasure	-135	105	0	
+1.21.4	1000	buried_treasure	-55	-167	0	
+1.21.4	1000	buried_treasure	-23	-215	0	
+1.21.4	1000	buried_treasure	25	217	0	
+1.21.4	1000	buried_treasure	41	153	0	
+1.21.4	1000	buried_treasure	41	169	0	
+1.21.4	1000	buried_treasure	73	-71	0	
+1.21.4	1000	buried_treasure	73	-23	1	buried_treasure
+1.21.4	1000	buried_treasure	169	-167	0	
+1.21.4	1000	buried_treasure	169	-151	0	
+1.21.4	1000	buried_treasure	201	-103	0	
+1.21.4	1000	buried_treasure	201	9	0	
+1.21.4	1001	village	-528	-432	1	village_taiga
+1.21.4	1001	village	-336	400	0	
+1.21.4	1001	village	320	-256	0	
+1.21.4	1001	village	192	160	0	
+1.21.4	1001	desert_pyramid	-256	-288	0	
+1.21.4	1001	desert_pyramid	-208	320	0	
+1.21.4	1001	desert_pyramid	80	-320	0	
+1.21.4	1001	desert_pyramid	256	272	0	
+1.21.4	1001	jungle_pyramid	-176	-416	0	
+1.21.4	1001	jungle_pyramid	-432	64	0	
+1.21.4	1001	jungle_pyramid	160	-192	0	
+1.21.4	1001	jungle_pyramid	16	16	0	
+1.21.4	1001	shipwreck	-368	-192	0	
+1.21.4	1001	shipwreck	-304	192	0	
+1.21.4	1001	shipwreck	176	-240	1	shipwreck_beached
+1.21.4	1001	shipwreck	240	112	1	shipwreck_beached
+1.21.4	1001	ruined_portal	-384	-560	1	ruined_portal
+1.21.4	1001	ruined_portal	-576	80	1	ruined_portal
+1.21.4	1001	ruined_portal	192	-624	1	ruined_portal_mountain
+1.21.4	1001	ruined_portal	304	160	1	ruined_portal
+1.21.4	1001	bastion_remnant	-288	-96	1	bastion_remnant
+1.21.4	1001	bastion_remnant	144	-128	1	bastion_remnant
+1.21.4	1001	fortress	-288	-96	0	
+1.21.4	1001	fortress	-272	64	1	fortress
+1.21.4	1001	fortress	144	-128	0	
+1.21.4	1001	fortress	176	240	1	fortress
+1.21.4	1001	buried_treasure	-135	105	0	
+1.21.4	1001	buried_treasure	-55	-167	0	
+1.21.4	1001	buried_treasure	-23	-215	0	
+1.21.4	1001	buried_treasure	25	217	0	
+1.21.4	1001	buried_treasure	41	153	0	
+1.21.4	1001	buried_treasure	41	169	0	
+1.21.4	1001	buried_treasure	73	-71	0	
+1.21.4	1001	buried_treasure	73	-23	0	
+1.21.4	1001	buried_treasure	169	-167	0	
+1.21.4	1001	buried_treasure	169	-151	0	
+1.21.4	1001	buried_treasure	201	-103	1	buried_treasure
+1.21.4	1001	buried_treasure	201	9	0	
+1.21.4	1002	village	-528	-336	0	
+1.21.4	1002	village	-320	80	0	
+1.21.4	1002	village	320	-544	0	
+1.21.4	1002	village	224	256	0	
+1.21.4	1002	desert_pyramid	-336	-160	0	
+1.21.4	1002	desert_pyramid	-432	320	0	
+1.21.4	1002	desert_pyramid	0	-192	0	
+1.21.4	1002	desert_pyramid	16	272	0	
+1.21.4	1002	jungle_pyramid	-240	-224	0	
+1.21.4	1002	jungle_pyramid	-288	176	0	
+1.21.4	1002	jungle_pyramid	160	-448	0	
+1.21.4	1002	jungle_pyramid	176	144	0	
+1.21.4	1002	shipwreck	-256	-128	0	
+1.21.4	1002	shipwreck	-208	0	0	
+1.21.4	1002	shipwreck	304	-384	0	
+1.21.4	1002	shipwreck	0	240	1	shipwreck
+1.21.4	1002	ruined_portal	-400	-400	1	ruined_portal_jungle
+1.21.4	1002	ruined_portal	-560	320	1	ruined_portal
+1.21.4	1002	ruined_portal	160	-480	1	ruined_portal_desert
+1.21.4	1002	ruined_portal	304	368	1	ruined_portal
+1.21.4	1002	bastion_remnant	-160	256	1	bastion_remnant
+1.21.4	1002	bastion_remnant	112	-256	1	bastion_remnant
+1.21.4	1002	bastion_remnant	288	64	1	bastion_remnant
+1.21.4	1002	fortress	-336	-128	1	fortress
+1.21.4	1002	fortress	-160	256	0	
+1.21.4	1002	fortress	112	-256	0	
+1.21.4	1002	fortress	288	64	0	
+1.21.4	1002	buried_treasure	-135	105	0	
+1.21.4	1002	buried_treasure	-55	-167	0	
+1.21.4	1002	buried_treasure	-23	-215	0	
+1.21.4	1002	buried_treasure	25	217	0	
+1.21.4	1002	buried_treasure	41	153	0	
+1.21.4	1002	buried_treasure	73	-71	0	
+1.21.4	1002	buried_treasure	73	-23	0	
+1.21.4	1002	buried_treasure	169	-167	1	buried_treasure
+1.21.4	1002	buried_treasure	169	-151	1	buried_treasure
+1.21.4	1002	buried_treasure	201	-103	0	
+1.21.4	1002	buried_treasure	201	9	0	
+1.21.4	1007	village	-176	-288	0	
+1.21.4	1007	village	-352	176	0	
+1.21.4	1007	village	320	-448	0	
+1.21.4	1007	village	192	384	1	village_plains
+1.21.4	1007	desert_pyramid	-384	-224	0	
+1.21.4	1007	desert_pyramid	-208	48	0	
+1.21.4	1007	desert_pyramid	0	-192	0	
+1.21.4	1007	desert_pyramid	144	256	0	
+1.21.4	1007	jungle_pyramid	-240	-480	0	
+1.21.4	1007	jungle_pyramid	-512	304	0	
+1.21.4	1007	jungle_pyramid	144	-336	0	
+1.21.4	1007	jungle_pyramid	224	128	1	jungle_pyramid
+1.21.4	1007	shipwreck	-160	-208	1	shipwreck
+1.21.4	1007	shipwreck	-112	0	0	
+1.21.4	1007	shipwreck	96	-320	0	
+1.21.4	1007	shipwreck	96	48	0	
+1.21.4	1007	ruined_portal	-352	-512	1	ruined_portal_ocean
+1.21.4	1007	ruined_portal	-480	256	1	ruined_portal_ocean
+1.21.4	1007	ruined_portal	208	-608	1	ruined_portal
+1.21.4	1007	ruined_portal	272	48	1	ruined_portal
+1.21.4	1007	bastion_remnant	-352	272	0	
+1.21.4	1007	bastion_remnant	288	-352	1	bastion_remnant
+1.21.4	1007	bastion_remnant	96	176	1	bastion_remnant
+1.21.4	1007	fortress	-368	-160	1	fortress
+1.21.4	1007	fortress	-352	272	1	fortress
+1.21.4	1007	fortress	288	-352	0	
+1.21.4	1007	fortress	96	176	0	
+1.21.4	1007	buried_treasure	-135	25	0	
+1.21.4	1007	buried_treasure	-135	105	0	
+1.21.4	1007	buried_treasure	-55	-167	0	
+1.21.4	1007	buried_treasure	9	25	0	
+1.21.4	1007	buried_treasure	41	153	0	
+1.21.4	1007	buried_treasure	73	-71	0	
+1.21.4	1007	buried_treasure	73	-23	0	
+1.21.4	1007	buried_treasure	153	25	0	
+1.21.4	1007	buried_treasure	169	-167	0	
+1.21.4	1007	buried_treasure	169	-151	0	
+1.21.4	1007	buried_treasure	201	9	0	
+1.21.4	1019	village	-256	-288	0	
+1.21.4	1019	village	-256	192	1	village_plains
+1.21.4	1019	village	48	-480	0	
+1.21.4	1019	village	288	400	0	
+1.21.4	1019	desert_pyramid	-480	-352	0	
+1.21.4	1019	desert_pyramid	-400	304	0	
+1.21.4	1019	desert_pyramid	16	-448	0	
+1.21.4	1019	desert_pyramid	64	256	0	
+1.21.4	1019	jungle_pyramid	-224	-480	1	jungle_pyramid
+1.21.4	1019	jungle_pyramid	-320	176	0	
+1.21.4	1019	jungle_pyramid	160	-320	0	
+1.21.4	1019	jungle_pyramid	128	128	0	
+1.21.4	1019	shipwreck	-384	-336	0	
+1.21.4	1019	shipwreck	-384	80	0	
+1.21.4	1019	shipwreck	240	-176	0	
+1.21.4	1019	shipwreck	144	112	0	
+1.21.4	1019	ruined_portal	-528	-448	1	ruined_portal_jungle
+1.21.4	1019	ruined_portal	-528	176	1	ruined_portal
+1.21.4	1019	ruined_portal	32	-528	1	ruined_portal_jungle
+1.21.4	1019	ruined_portal	96	128	1	ruined_portal
+1.21.4	1019	bastion_remnant	-304	16	1	bastion_remnant
+1.21.4	1019	bastion_remnant	192	-288	1	bastion_remnant
+1.21.4	1019	bastion_remnant	304	352	1	bastion_remnant
+1.21.4	1019	fortress	-256	-160	1	fortress
+1.21.4	1019	fortress	-304	16	0	
+1.21.4	1019	fortress	192	-288	0	
+1.21.4	1019	fortress	304	352	0	
+1.21.4	1019	buried_treasure	-135	-215	0	
+1.21.4	1019	buried_treasure	-135	105	0	
+1.21.4	1019	buried_treasure	-23	-215	0	
+1.21.4	1019	buried_treasure	9	25	0	
+1.21.4	1019	buried_treasure	25	121	0	
+1.21.4	1019	buried_treasure	41	169	0	
+1.21.4	1019	buried_treasure	73	-23	0	
+1.21.4	1019	buried_treasure	153	25	0	
+1.21.4	1019	buried_treasure	169	-167	0	
+1.21.4	1019	buried_treasure	169	-151	0	
+1.21.4	1019	buried_treasure	201	9	0	
+1.21.4	1023	village	-480	-288	0	
+1.21.4	1023	village	-288	192	0	
+1.21.4	1023	village	16	-448	0	
+1.21.4	1023	village	256	400	0	
+1.21.4	1023	desert_pyramid	-144	-224	0	
+1.21.4	1023	desert_pyramid	-176	288	0	
+1.21.4	1023	desert_pyramid	240	-448	0	
+1.21.4	1023	desert_pyramid	0	16	0	
+1.21.4	1023	jungle_pyramid	-384	-480	0	
+1.21.4	1023	jungle_pyramid	-480	160	0	
+1.21.4	1023	jungle_pyramid	16	-320	0	
+1.21.4	1023	jungle_pyramid	80	144	0	
+1.21.4	1023	shipwreck	-304	-336	0	
+1.21.4	1023	shipwreck	-352	144	0	
+1.21.4	1023	shipwreck	272	-112	0	
+1.21.4	1023	shipwreck	176	176	0	
+1.21.4	1023	ruined_portal	-496	-384	1	ruined_portal
+1.21.4	1023	ruined_portal	-496	240	1	ruined_portal_mountain
+1.21.4	1023	ruined_portal	64	-464	1	ruined_portal_jungle
+1.21.4	1023	ruined_portal	128	192	1	ruined_portal
+1.21.4	1023	bastion_remnant	-416	-384	1	bastion_remnant
+1.21.4	1023	bastion_remnant	-96	160	1	bastion_remnant
+1.21.4	1023	bastion_remnant	176	-80	0	
+1.21.4	1023	fortress	-416	-384	0	
+1.21.4	1023	fortress	-96	160	0	
+1.21.4	1023	fortress	176	-80	1	fortress
+1.21.4	1023	fortress	160	128	1	fortress
+1.21.4	1023	buried_treasure	-135	-215	0	
+1.21.4	1023	buried_treasure	-135	105	0	
+1.21.4	1023	buried_treasure	-55	-167	0	
+1.21.4	1023	buried_treasure	-55	89	0	
+1.21.4	1023	buried_treasure	-23	-215	0	
+1.21.4	1023	buried_treasure	9	25	0	
+1.21.4	1023	buried_treasure	41	169	0	
+1.21.4	1023	buried_treasure	73	-23	0	
+1.21.4	1023	buried_treasure	153	25	0	
+1.21.4	1023	buried_treasure	169	-167	0	
+1.21.4	1023	buried_treasure	169	-151	0	
+1.21.4	1023	buried_treasure	201	9	0	
+1.21.4	1032	village	-544	-192	1	village_desert
+1.21.4	1032	village	-144	288	1	village_desert
+1.21.4	1032	village	128	-336	1	village_savanna
+1.21.4	1032	village	384	96	0	
+1.21.4	1032	desert_pyramid	-464	-480	0	
+1.21.4	1032	desert_pyramid	-224	48	1	desert_pyramid
+1.21.4	1032	desert_pyramid	208	-464	0	
+1.21.4	1032	desert_pyramid	224	0	0	
+1.21.4	1032	jungle_pyramid	-384	-352	0	
+1.21.4	1032	jungle_pyramid	-160	304	0	
+1.21.4	1032	jungle_pyramid	288	-336	0	
+1.21.4	1032	jungle_pyramid	304	256	0	
+1.21.4	1032	shipwreck	-176	-272	0	
+1.21.4	1032	shipwreck	-192	64	0	
+1.21.4	1032	shipwreck	48	-192	0	
+1.21.4	1032	shipwreck	64	240	0	
+1.21.4	1032	ruined_portal	-544	-256	1	ruined_portal_jungle
+1.21.4	1032	ruined_portal	-288	64	1	ruined_portal_desert
+1.21.4	1032	ruined_portal	64	-336	1	ruined_portal
+1.21.4	1032	ruined_portal	208	128	1	ruined_portal
+1.21.4	1032	bastion_remnant	-256	-176	1	bastion_remnant
+1.21.4	1032	bastion_remnant	-288	208	1	bastion_remnant
+1.21.4	1032	bastion_remnant	192	-288	1	bastion_remnant
+1.21.4	1032	bastion_remnant	160	128	1	bastion_remnant
+1.21.4	1032	fortress	-256	-176	0	
+1.21.4	1032	fortress	-288	208	0	
+1.21.4	1032	fortress	192	-288	0	
+1.21.4	1032	fortress	160	128	0	
+1.21.4	1032	buried_treasure	-135	-215	0	
+1.21.4	1032	buried_treasure	-135	105	0	
+1.21.4	1032	buried_treasure	-55	-167	0	
+1.21.4	1032	buried_treasure	-55	89	0	
+1.21.4	1032	buried_treasure	-23	-215	0	
+1.21.4	1032	buried_treasure	9	25	0	
+1.21.4	1032	buried_treasure	73	-71	0	
+1.21.4	1032	buried_treasure	73	-23	0	
+1.21.4	1032	buried_treasure	153	25	1	buried_treasure
+1.21.4	1032	buried_treasure	169	-151	0	
+1.21.4	1032	buried_treasure	201	9	0	
+1.21.4	1034	village	-160	-384	1	village_desert
+1.21.4	1034	village	-544	96	1	village_desert
+1.21.4	1034	village	96	-144	0	
+1.21.4	1034	village	400	288	0	
+1.21.4	1034	desert_pyramid	-384	-352	1	desert_pyramid
+1.21.4	1034	desert_pyramid	-160	304	1	desert_pyramid
+1.21.4	1034	desert_pyramid	288	-336	0	
+1.21.4	1034	desert_pyramid	304	256	0	
+1.21.4	1034	jungle_pyramid	-336	-240	0	
+1.21.4	1034	jungle_pyramid	-384	48	0	
+1.21.4	1034	jungle_pyramid	48	-208	0	
+1.21.4	1034	jungle_pyramid	64	0	0	
+1.21.4	1034	shipwreck	-288	-272	0	
+1.21.4	1034	shipwreck	-256	208	0	
+1.21.4	1034	shipwreck	256	-320	1	shipwreck
+1.21.4	1034	shipwreck	272	112	0	
+1.21.4	1034	ruined_portal	-560	-272	1	ruined_portal_desert
+1.21.4	1034	ruined_portal	-304	32	1	ruined_portal_desert
+1.21.4	1034	ruined_portal	48	-384	1	ruined_portal_ocean
+1.21.4	1034	ruined_portal	192	112	1	ruined_portal_mountain
+1.21.4	1034	bastion_remnant	-112	-192	1	bastion_remnant
+1.21.4	1034	bastion_remnant	336	-224	0	
+1.21.4	1034	bastion_remnant	240	192	1	bastion_remnant
+1.21.4	1034	fortress	-112	-192	0	
+1.21.4	1034	fortress	-208	16	1	fortress
+1.21.4	1034	fortress	336	-224	1	fortress
+1.21.4	1034	fortress	240	192	0	
+1.21.4	1034	buried_treasure	-135	-215	0	
+1.21.4	1034	buried_treasure	-135	105	0	
+1.21.4	1034	buried_treasure	-55	-167	0	
+1.21.4	1034	buried_treasure	-55	89	0	
+1.21.4	1034	buried_treasure	-23	-215	0	
+1.21.4	1034	buried_treasure	9	25	0	
+1.21.4	1034	buried_treasure	73	-23	0	
+1.21.4	1034	buried_treasure	121	-23	0	
+1.21.4	1034	buried_treasure	121	185	0	
+1.21.4	1034	buried_treasure	153	25	0	
+1.21.4	1034	buried_treasure	201	9	0	
+1.21.4	1040	village	-416	-176	0	
+1.21.4	1040	village	-208	288	0	
+1.21.4	1040	village	80	-336	0	
+1.21.4	1040	village	288	0	1	village_desert
+1.21.4	1040	desert_pyramid	-496	-240	0	
+1.21.4	1040	desert_pyramid	-160	48	0	
+1.21.4	1040	desert_pyramid	288	-208	0	
+1.21.4	1040	desert_pyramid	240	208	0	
+1.21.4	1040	jungle_pyramid	-416	-496	0	
+1.21.4	1040	jungle_pyramid	-464	304	0	
+1.21.4	1040	jungle_pyramid	352	-336	0	
+1.21.4	1040	jungle_pyramid	320	80	0	
+1.21.4	1040	shipwreck	-144	-288	1	shipwreck
+1.21.4	1040	shipwreck	-80	16	1	shipwreck
+1.21.4	1040	shipwreck	112	-384	1	shipwreck
+1.21.4	1040	shipwreck	128	48	0	
+1.21.4	1040	ruined_portal	-464	-496	1	ruined_portal_ocean
+1.21.4	1040	ruined_portal	-624	192	1	ruined_portal_desert
+1.21.4	1040	ruined_portal	256	-336	1	ruined_portal_desert
+1.21.4	1040	ruined_portal	160	384	1	ruined_portal_desert
+1.21.4	1040	bastion_remnant	-80	192	1	bastion_remnant
+1.21.4	1040	bastion_remnant	96	-336	1	bastion_remnant
+1.21.4	1040	fortress	-192	-256	1	fortress
+1.21.4	1040	fortress	-80	192	0	
+1.21.4	1040	fortress	96	-336	0	
+1.21.4	1040	fortress	224	32	1	fortress
+1.21.4	1040	buried_treasure	-135	-215	0	
+1.21.4	1040	buried_treasure	-135	105	0	
+1.21.4	1040	buried_treasure	-55	89	0	
+1.21.4	1040	buried_treasure	-23	-215	0	
+1.21.4	1040	buried_treasure	9	-39	0	
+1.21.4	1040	buried_treasure	9	25	0	
+1.21.4	1040	buried_treasure	25	121	0	
+1.21.4	1040	buried_treasure	73	-23	0	
+1.21.4	1040	buried_treasure	121	-23	0	
+1.21.4	1040	buried_treasure	121	185	0	
+1.21.4	1040	buried_treasure	153	25	0	
+1.21.4	1040	buried_treasure	169	-167	0	
+1.21.4	1058	village	-336	-400	1	village_desert
+1.21.4	1058	village	-352	32	0	
+1.21.4	1058	village	144	-144	1	village_desert
+1.21.4	1058	village	0	224	0	
+1.21.4	1058	desert_pyramid	-176	-352	0	
+1.21.4	1058	desert_pyramid	-384	112	0	
+1.21.4	1058	desert_pyramid	224	-336	1	desert_pyramid
+1.21.4	1058	desert_pyramid	176	80	1	desert_pyramid
+1.21.4	1058	jungle_pyramid	-416	-224	0	
+1.21.4	1058	jungle_pyramid	-224	240	0	
+1.21.4	1058	jungle_pyramid	272	-224	0	
+1.21.4	1058	jungle_pyramid	336	336	0	
+1.21.4	1058	shipwreck	-80	-352	0	
+1.21.4	1058	shipwreck	-80	0	1	shipwreck
+1.21.4	1058	shipwreck	192	-128	0	
+1.21.4	1058	shipwreck	160	176	0	
+1.21.4	1058	ruined_portal	-592	-400	1	ruined_portal_ocean
+1.21.4	1058	ruined_portal	-624	128	1	ruined_portal_ocean
+1.21.4	1058	ruined_portal	0	-544	1	ruined_portal_desert
+1.21.4	1058	ruined_portal	0	80	1	ruined_portal_ocean
+1.21.4	1058	bastion_remnant	-416	128	1	bastion_remnant
+1.21.4	1058	bastion_remnant	256	240	1	bastion_remnant
+1.21.4	1058	fortress	-112	-128	1	fortress
+1.21.4	1058	fortress	-416	128	0	
+1.21.4	1058	fortress	128	-192	1	fortress
+1.21.4	1058	fortress	256	240	0	
+1.21.4	1058	buried_treasure	-183	25	0	
+1.21.4	1058	buried_treasure	-135	-215	0	
+1.21.4	1058	buried_treasure	-135	105	0	
+1.21.4	1058	buried_treasure	-55	89	0	
+1.21.4	1058	buried_treasure	-23	-215	0	
+1.21.4	1058	buried_treasure	-23	249	0	
+1.21.4	1058	buried_treasure	9	25	0	
+1.21.4	1058	buried_treasure	25	121	0	
+1.21.4	1058	buried_treasure	121	185	0	
+1.21.4	1058	buried_treasure	153	25	0	
+1.21.4	1058	buried_treasure	201	9	0	
+1.21.4	1058	buried_treasure	201	41	0	
+1.21.4	1058	buried_treasure	233	-39	0	
+26.4.1	1	village	-176	-448	0	
+26.4.1	1	village	-448	112	0	
+26.4.1	1	village	272	-528	0	
+26.4.1	1	village	240	128	0	
+26.4.1	1	desert_pyramid	-176	-272	0	
+26.4.1	1	desert_pyramid	-240	16	0	
+26.4.1	1	desert_pyramid	224	-496	0	
+26.4.1	1	desert_pyramid	224	160	0	
+26.4.1	1	jungle_pyramid	-480	-144	0	
+26.4.1	1	jungle_pyramid	-480	144	0	
+26.4.1	1	jungle_pyramid	288	-368	0	
+26.4.1	1	jungle_pyramid	0	288	0	
+26.4.1	1	shipwreck	-208	-320	1	shipwreck
+26.4.1	1	shipwreck	-288	176	1	shipwreck
+26.4.1	1	shipwreck	256	-288	1	shipwreck
+26.4.1	1	shipwreck	64	128	0	
+26.4.1	1	ruined_portal	-256	-576	1	ruined_portal_ocean
+26.4.1	1	ruined_portal	-384	240	1	ruined_portal_ocean
+26.4.1	1	ruined_portal	240	-640	1	ruined_portal_ocean
+26.4.1	1	ruined_portal	304	288	1	ruined_portal
+26.4.1	1	bastion_remnant	-256	-432	1	bastion_remnant
+26.4.1	1	bastion_remnant	-96	144	0	
+26.4.1	1	bastion_remnant	192	0	1	bastion_remnant
+26.4.1	1	fortress	-256	-432	0	
+26.4.1	1	fortress	-96	144	1	fortress
+26.4.1	1	fortress	336	-128	1	fortress
+26.4.1	1	fortress	192	0	0	
+26.4.1	1	buried_treasure	-231	121	0	
+26.4.1	1	buried_treasure	-167	-199	0	
+26.4.1	1	buried_treasure	-151	-135	0	
+26.4.1	1	buried_treasure	-7	105	0	
+26.4.1	1	buried_treasure	41	-39	0	
+26.4.1	1	buried_treasure	57	73	0	
+26.4.1	-4172144997902289642	village	-512	-368	1	village_savanna
+26.4.1	-4172144997902289642	village	-320	112	0	
+26.4.1	-4172144997902289642	village	208	-240	0	
+26.4.1	-4172144997902289642	village	128	352	0	
+26.4.1	-4172144997902289642	desert_pyramid	-320	-512	0	
+26.4.1	-4172144997902289642	desert_pyramid	-512	208	0	
+26.4.1	-4172144997902289642	desert_pyramid	368	-288	0	
+26.4.1	-4172144997902289642	desert_pyramid	144	224	0	
+26.4.1	-4172144997902289642	jungle_pyramid	-176	-400	0	
+26.4.1	-4172144997902289642	jungle_pyramid	-416	272	0	
+26.4.1	-4172144997902289642	jungle_pyramid	128	-160	0	
+26.4.1	-4172144997902289642	jungle_pyramid	288	352	0	
+26.4.1	-4172144997902289642	shipwreck	-336	-304	1	shipwreck
+26.4.1	-4172144997902289642	shipwreck	-352	48	1	shipwreck
+26.4.1	-4172144997902289642	shipwreck	144	-272	1	shipwreck
+26.4.1	-4172144997902289642	shipwreck	64	256	1	shipwreck
+26.4.1	-4172144997902289642	ruined_portal	-272	-320	1	ruined_portal_ocean
+26.4.1	-4172144997902289642	ruined_portal	-464	48	1	ruined_portal_ocean
+26.4.1	-4172144997902289642	ruined_portal	48	-480	1	ruined_portal_ocean
+26.4.1	-4172144997902289642	ruined_portal	272	64	1	ruined_portal_ocean
+26.4.1	-4172144997902289642	bastion_remnant	-208	192	1	bastion_remnant
+26.4.1	-4172144997902289642	bastion_remnant	48	-432	1	bastion_remnant
+26.4.1	-4172144997902289642	bastion_remnant	224	0	1	bastion_remnant
+26.4.1	-4172144997902289642	fortress	-400	-80	1	fortress
+26.4.1	-4172144997902289642	fortress	-208	192	0	
+26.4.1	-4172144997902289642	fortress	48	-432	0	
+26.4.1	-4172144997902289642	fortress	224	0	0	
+26.4.1	-4172144997902289642	buried_treasure	-103	-247	0	
+26.4.1	-4172144997902289642	buried_treasure	-103	249	0	
+26.4.1	-4172144997902289642	buried_treasure	-87	185	0	
+26.4.1	-4172144997902289642	buried_treasure	-39	57	0	
+26.4.1	-4172144997902289642	buried_treasure	25	-87	1	buried_treasure
+26.4.1	-4172144997902289642	buried_treasure	57	73	0	
+26.4.1	-4172144997902289642	buried_treasure	89	233	0	
+26.4.1	-4172144997902289642	buried_treasure	137	-87	0	
+26.4.1	-4172144997902289642	buried_treasure	137	121	0	
+26.4.1	-4172144997902289642	buried_treasure	137	137	0	
+26.4.1	-4172144997902289642	buried_treasure	169	89	0	
+26.4.1	-4172144997902289642	buried_treasure	201	-135	0	
+26.4.1	-4172144997902289642	buried_treasure	201	-103	0	
+26.4.1	-4172144997902289642	buried_treasure	201	105	0	
+26.4.1	2712756397743866543	village	-272	-480	1	village_plains
+26.4.1	2712756397743866543	village	-272	32	0	
+26.4.1	2712756397743866543	village	0	-144	0	
+26.4.1	2712756397743866543	village	192	336	0	
+26.4.1	2712756397743866543	desert_pyramid	-304	-432	0	
+26.4.1	2712756397743866543	desert_pyramid	-336	64	0	
+26.4.1	2712756397743866543	desert_pyramid	288	-448	0	
+26.4.1	2712756397743866543	desert_pyramid	224	224	0	
+26.4.1	2712756397743866543	jungle_pyramid	-160	-304	0	
+26.4.1	2712756397743866543	jungle_pyramid	-256	192	0	
+26.4.1	2712756397743866543	jungle_pyramid	48	-320	0	
+26.4.1	2712756397743866543	jungle_pyramid	304	96	0	
+26.4.1	2712756397743866543	shipwreck	-80	-96	0	
+26.4.1	2712756397743866543	shipwreck	-112	80	0	
+26.4.1	2712756397743866543	shipwreck	256	-176	0	
+26.4.1	2712756397743866543	shipwreck	176	192	1	shipwreck
+26.4.1	2712756397743866543	ruined_portal	-608	-448	1	ruined_portal
+26.4.1	2712756397743866543	ruined_portal	-592	16	1	ruined_portal
+26.4.1	2712756397743866543	ruined_portal	192	-592	1	ruined_portal_mountain
+26.4.1	2712756397743866543	ruined_portal	16	96	1	ruined_portal_ocean
+26.4.1	2712756397743866543	bastion_remnant	-240	-320	1	bastion_remnant
+26.4.1	2712756397743866543	bastion_remnant	352	-320	1	bastion_remnant
+26.4.1	2712756397743866543	bastion_remnant	128	0	1	bastion_remnant
+26.4.1	2712756397743866543	fortress	-240	-320	0	
+26.4.1	2712756397743866543	fortress	-96	128	1	fortress
+26.4.1	2712756397743866543	fortress	352	-320	0	
+26.4.1	2712756397743866543	fortress	128	0	0	
+26.4.1	2712756397743866543	buried_treasure	-199	57	0	
+26.4.1	2712756397743866543	buried_treasure	9	-7	1	buried_treasure
+26.4.1	2712756397743866543	buried_treasure	57	233	0	
+26.4.1	2712756397743866543	buried_treasure	201	-231	0	
+26.4.1	2712756397743866543	buried_treasure	217	89	0	
+26.4.1	2712756397743866543	buried_treasure	217	137	0	
+26.4.1	2712756397743866543	buried_treasure	233	185	0	
+26.4.1	123456789	village	-352	-352	0	
+26.4.1	123456789	village	-272	160	1	village_plains
+26.4.1	123456789	village	368	-208	0	
+26.4.1	123456789	village	336	368	0	
+26.4.1	123456789	desert_pyramid	-448	-160	0	
+26.4.1	123456789	desert_pyramid	-352	304	0	
+26.4.1	123456789	desert_pyramid	368	-192	0	
+26.4.1	123456789	desert_pyramid	48	80	0	
+26.4.1	123456789	jungle_pyramid	-368	-288	0	
+26.4.1	123456789	jungle_pyramid	-256	368	0	
+26.4.1	123456789	jungle_pyramid	48	-448	0	
+26.4.1	123456789	jungle_pyramid	192	208	0	
+26.4.1	123456789	shipwreck	-288	-272	0	
+26.4.1	123456789	shipwreck	-192	144	0	
+26.4.1	123456789	shipwreck	288	-256	0	
+26.4.1	123456789	shipwreck	48	48	0	
+26.4.1	123456789	ruined_portal	-560	-272	1	ruined_portal_mountain
+26.4.1	123456789	ruined_portal	-608	384	1	ruined_portal
+26.4.1	123456789	ruined_portal	304	-480	1	ruined_portal
+26.4.1	123456789	ruined_portal	384	336	1	ruined_portal
+26.4.1	123456789	bastion_remnant	16	-384	1	bastion_remnant
+26.4.1	123456789	bastion_remnant	320	16	1	bastion_remnant
+26.4.1	123456789	fortress	-160	-304	1	fortress
+26.4.1	123456789	fortress	-416	336	1	fortress
+26.4.1	123456789	fortress	16	-384	0	
+26.4.1	123456789	fortress	320	16	0	
+26.4.1	123456789	buried_treasure	-231	-247	0	
+26.4.1	123456789	buried_treasure	-183	185	0	
+26.4.1	123456789	buried_treasure	-167	-151	0	
+26.4.1	123456789	buried_treasure	-167	89	0	
+26.4.1	123456789	buried_treasure	-71	-247	0	
+26.4.1	123456789	buried_treasure	-7	233	0	
+26.4.1	123456789	buried_treasure	73	-7	0	
+26.4.1	123456789	buried_treasure	73	9	0	
+26.4.1	123456789	buried_treasure	89	9	0	
+26.4.1	123456789	buried_treasure	121	169	0	
+26.4.1	123456789	buried_treasure	153	-183	0	
+26.4.1	123456789	buried_treasure	153	-103	0	
+26.4.1	123456789	buried_treasure	217	153	0	
+26.4.1	-777	village	-240	-208	0	
+26.4.1	-777	village	-416	288	0	
+26.4.1	-777	village	128	-416	0	
+26.4.1	-777	village	288	272	0	
+26.4.1	-777	desert_pyramid	-448	-192	0	
+26.4.1	-777	desert_pyramid	-336	96	0	
+26.4.1	-777	desert_pyramid	192	-384	0	
+26.4.1	-777	desert_pyramid	240	320	0	
+26.4.1	-777	jungle_pyramid	-304	-448	0	
+26.4.1	-777	jungle_pyramid	-256	368	1	jungle_pyramid
+26.4.1	-777	jungle_pyramid	352	-256	0	
+26.4.1	-777	jungle_pyramid	320	192	0	
+26.4.1	-777	shipwreck	-256	-96	1	shipwreck
+26.4.1	-777	shipwreck	-208	0	1	shipwreck
+26.4.1	-777	shipwreck	304	-192	1	shipwreck
+26.4.1	-777	shipwreck	192	112	1	shipwreck
+26.4.1	-777	ruined_portal	-448	-512	1	ruined_portal_ocean
+26.4.1	-777	ruined_portal	-288	352	1	ruined_portal_mountain
+26.4.1	-777	ruined_portal	160	-608	1	ruined_portal_ocean
+26.4.1	-777	ruined_portal	80	144	1	ruined_portal_ocean
+26.4.1	-777	fortress	-336	-240	1	fortress
+26.4.1	-777	fortress	-144	208	1	fortress
+26.4.1	-777	fortress	16	-112	1	fortress
+26.4.1	-777	fortress	192	304	1	fortress
+26.4.1	-777	buried_treasure	-247	121	0	
+26.4.1	-777	buried_treasure	-215	-55	0	
+26.4.1	-777	buried_treasure	-167	-103	0	
+26.4.1	-777	buried_treasure	-151	-167	0	
+26.4.1	-777	buried_treasure	-119	137	0	
+26.4.1	-777	buried_treasure	-71	201	0	
+26.4.1	-777	buried_treasure	9	-87	0	
+26.4.1	-777	buried_treasure	9	201	0	
+26.4.1	-777	buried_treasure	57	-71	0	
+26.4.1	-777	buried_treasure	57	233	0	
+26.4.1	8675309	village	-304	-320	1	village_plains
+26.4.1	8675309	village	-272	352	1	village_plains
+26.4.1	8675309	village	400	-272	0	
+26.4.1	8675309	village	16	400	0	
+26.4.1	8675309	desert_pyramid	-288	-224	0	
+26.4.1	8675309	desert_pyramid	-224	208	0	
+26.4.1	8675309	desert_pyramid	240	-320	0	
+26.4.1	8675309	desert_pyramid	272	208	0	
+26.4.1	8675309	jungle_pyramid	-208	-480	0	
+26.4.1	8675309	jungle_pyramid	-464	320	0	
+26.4.1	8675309	jungle_pyramid	320	-192	0	
+26.4.1	8675309	jungle_pyramid	320	192	0	
+26.4.1	8675309	shipwreck	-96	-256	0	
+26.4.1	8675309	shipwreck	-192	80	0	
+26.4.1	8675309	shipwreck	272	-240	1	shipwreck
+26.4.1	8675309	shipwreck	304	160	1	shipwreck
+26.4.1	8675309	ruined_portal	-496	-528	1	ruined_portal
+26.4.1	8675309	ruined_portal	-416	368	1	ruined_portal_mountain
+26.4.1	8675309	ruined_portal	144	-544	1	ruined_portal_ocean
+26.4.1	8675309	ruined_portal	240	240	1	ruined_portal_ocean
+26.4.1	8675309	bastion_remnant	-112	-224	1	bastion_remnant
+26.4.1	8675309	bastion_remnant	-272	48	1	bastion_remnant
+26.4.1	8675309	bastion_remnant	192	-400	1	bastion_remnant
+26.4.1	8675309	fortress	-112	-224	0	
+26.4.1	8675309	fortress	-272	48	0	
+26.4.1	8675309	fortress	192	-400	0	
+26.4.1	8675309	fortress	272	192	1	fortress
+26.4.1	8675309	buried_treasure	-167	-71	0	
+26.4.1	8675309	buried_treasure	-151	-167	0	
+26.4.1	8675309	buried_treasure	-119	-151	0	
+26.4.1	8675309	buried_treasure	-119	169	0	
+26.4.1	8675309	buried_treasure	-71	-151	0	
+26.4.1	8675309	buried_treasure	73	73	0	
+26.4.1	8675309	buried_treasure	73	201	0	
+26.4.1	8675309	buried_treasure	121	73	0	
+26.4.1	8675309	buried_treasure	185	169	1	buried_treasure
+26.4.1	1000	village	-480	-528	1	village_snowy
+26.4.1	1000	village	-336	304	0	
+26.4.1	1000	village	368	-352	0	
+26.4.1	1000	village	208	64	0	
+26.4.1	1000	desert_pyramid	-416	-416	0	
+26.4.1	1000	desert_pyramid	-512	192	0	
+26.4.1	1000	desert_pyramid	320	-448	0	
+26.4.1	1000	desert_pyramid	320	144	0	
+26.4.1	1000	jungle_pyramid	-336	-160	0	
+26.4.1	1000	jungle_pyramid	-432	320	0	
+26.4.1	1000	jungle_pyramid	0	-192	0	
+26.4.1	1000	jungle_pyramid	16	272	0	
+26.4.1	1000	shipwreck	-144	-320	0	
+26.4.1	1000	shipwreck	-144	192	1	shipwreck
+26.4.1	1000	shipwreck	80	-368	0	
+26.4.1	1000	shipwreck	112	48	0	
+26.4.1	1000	ruined_portal	-384	-368	1	ruined_portal
+26.4.1	1000	ruined_portal	-544	336	1	ruined_portal
+26.4.1	1000	ruined_portal	176	-464	1	ruined_portal_ocean
+26.4.1	1000	ruined_portal	320	16	1	ruined_portal
+26.4.1	1000	bastion_remnant	-96	-112	0	
+26.4.1	1000	fortress	-96	-112	1	fortress
+26.4.1	1000	fortress	-240	96	1	fortress
+26.4.1	1000	fortress	352	-240	1	fortress
+26.4.1	1000	fortress	208	0	1	fortress
+26.4.1	1000	buried_treasure	-135	105	0	
+26.4.1	1000	buried_treasure	-55	-167	0	
+26.4.1	1000	buried_treasure	-23	-215	0	
+26.4.1	1000	buried_treasure	25	217	0	
+26.4.1	1000	buried_treasure	41	153	0	
+26.4.1	1000	buried_treasure	41	169	0	
+26.4.1	1000	buried_treasure	73	-71	0	
+26.4.1	1000	buried_treasure	73	-23	1	buried_treasure
+26.4.1	1000	buried_treasure	169	-167	0	
+26.4.1	1000	buried_treasure	169	-151	0	
+26.4.1	1000	buried_treasure	201	-103	1	buried_treasure
+26.4.1	1000	buried_treasure	201	9	0	
+26.4.1	1001	village	-528	-432	1	village_taiga
+26.4.1	1001	village	-336	400	0	
+26.4.1	1001	village	320	-256	0	
+26.4.1	1001	village	192	160	0	
+26.4.1	1001	desert_pyramid	-256	-288	0	
+26.4.1	1001	desert_pyramid	-208	320	0	
+26.4.1	1001	desert_pyramid	80	-320	0	
+26.4.1	1001	desert_pyramid	256	272	0	
+26.4.1	1001	jungle_pyramid	-176	-416	0	
+26.4.1	1001	jungle_pyramid	-432	64	0	
+26.4.1	1001	jungle_pyramid	160	-192	0	
+26.4.1	1001	jungle_pyramid	16	16	0	
+26.4.1	1001	shipwreck	-368	-192	0	
+26.4.1	1001	shipwreck	-304	192	0	
+26.4.1	1001	shipwreck	176	-240	1	shipwreck_beached
+26.4.1	1001	shipwreck	240	112	1	shipwreck_beached
+26.4.1	1001	ruined_portal	-384	-560	1	ruined_portal
+26.4.1	1001	ruined_portal	-576	80	1	ruined_portal
+26.4.1	1001	ruined_portal	192	-624	1	ruined_portal_mountain
+26.4.1	1001	ruined_portal	304	160	1	ruined_portal
+26.4.1	1001	bastion_remnant	-288	-96	1	bastion_remnant
+26.4.1	1001	bastion_remnant	144	-128	1	bastion_remnant
+26.4.1	1001	fortress	-288	-96	0	
+26.4.1	1001	fortress	-272	64	1	fortress
+26.4.1	1001	fortress	144	-128	0	
+26.4.1	1001	fortress	176	240	1	fortress
+26.4.1	1001	buried_treasure	-135	105	0	
+26.4.1	1001	buried_treasure	-55	-167	0	
+26.4.1	1001	buried_treasure	-23	-215	0	
+26.4.1	1001	buried_treasure	25	217	0	
+26.4.1	1001	buried_treasure	41	153	0	
+26.4.1	1001	buried_treasure	41	169	0	
+26.4.1	1001	buried_treasure	73	-71	0	
+26.4.1	1001	buried_treasure	73	-23	0	
+26.4.1	1001	buried_treasure	169	-167	0	
+26.4.1	1001	buried_treasure	169	-151	0	
+26.4.1	1001	buried_treasure	201	-103	1	buried_treasure
+26.4.1	1001	buried_treasure	201	9	0	
+26.4.1	1002	village	-528	-336	0	
+26.4.1	1002	village	-320	80	0	
+26.4.1	1002	village	320	-544	0	
+26.4.1	1002	village	224	256	0	
+26.4.1	1002	desert_pyramid	-336	-160	0	
+26.4.1	1002	desert_pyramid	-432	320	0	
+26.4.1	1002	desert_pyramid	0	-192	0	
+26.4.1	1002	desert_pyramid	16	272	0	
+26.4.1	1002	jungle_pyramid	-240	-224	0	
+26.4.1	1002	jungle_pyramid	-288	176	0	
+26.4.1	1002	jungle_pyramid	160	-448	0	
+26.4.1	1002	jungle_pyramid	176	144	0	
+26.4.1	1002	shipwreck	-256	-128	0	
+26.4.1	1002	shipwreck	-208	0	0	
+26.4.1	1002	shipwreck	304	-384	0	
+26.4.1	1002	shipwreck	0	240	1	shipwreck
+26.4.1	1002	ruined_portal	-400	-400	1	ruined_portal_jungle
+26.4.1	1002	ruined_portal	-560	320	1	ruined_portal
+26.4.1	1002	ruined_portal	160	-480	1	ruined_portal_desert
+26.4.1	1002	ruined_portal	304	368	1	ruined_portal
+26.4.1	1002	bastion_remnant	-160	256	1	bastion_remnant
+26.4.1	1002	bastion_remnant	112	-256	1	bastion_remnant
+26.4.1	1002	bastion_remnant	288	64	1	bastion_remnant
+26.4.1	1002	fortress	-336	-128	1	fortress
+26.4.1	1002	fortress	-160	256	0	
+26.4.1	1002	fortress	112	-256	0	
+26.4.1	1002	fortress	288	64	0	
+26.4.1	1002	buried_treasure	-135	105	0	
+26.4.1	1002	buried_treasure	-55	-167	0	
+26.4.1	1002	buried_treasure	-23	-215	0	
+26.4.1	1002	buried_treasure	25	217	0	
+26.4.1	1002	buried_treasure	41	153	0	
+26.4.1	1002	buried_treasure	73	-71	0	
+26.4.1	1002	buried_treasure	73	-23	0	
+26.4.1	1002	buried_treasure	169	-167	1	buried_treasure
+26.4.1	1002	buried_treasure	169	-151	1	buried_treasure
+26.4.1	1002	buried_treasure	201	-103	0	
+26.4.1	1002	buried_treasure	201	9	0	
+26.4.1	1007	village	-176	-288	0	
+26.4.1	1007	village	-352	176	0	
+26.4.1	1007	village	320	-448	0	
+26.4.1	1007	village	192	384	1	village_plains
+26.4.1	1007	desert_pyramid	-384	-224	0	
+26.4.1	1007	desert_pyramid	-208	48	0	
+26.4.1	1007	desert_pyramid	0	-192	0	
+26.4.1	1007	desert_pyramid	144	256	0	
+26.4.1	1007	jungle_pyramid	-240	-480	0	
+26.4.1	1007	jungle_pyramid	-512	304	0	
+26.4.1	1007	jungle_pyramid	144	-336	0	
+26.4.1	1007	jungle_pyramid	224	128	1	jungle_pyramid
+26.4.1	1007	shipwreck	-160	-208	1	shipwreck
+26.4.1	1007	shipwreck	-112	0	0	
+26.4.1	1007	shipwreck	96	-320	0	
+26.4.1	1007	shipwreck	96	48	0	
+26.4.1	1007	ruined_portal	-352	-512	1	ruined_portal_ocean
+26.4.1	1007	ruined_portal	-480	256	1	ruined_portal_ocean
+26.4.1	1007	ruined_portal	208	-608	1	ruined_portal
+26.4.1	1007	ruined_portal	272	48	1	ruined_portal
+26.4.1	1007	bastion_remnant	-352	272	0	
+26.4.1	1007	bastion_remnant	288	-352	1	bastion_remnant
+26.4.1	1007	bastion_remnant	96	176	1	bastion_remnant
+26.4.1	1007	fortress	-368	-160	1	fortress
+26.4.1	1007	fortress	-352	272	1	fortress
+26.4.1	1007	fortress	288	-352	0	
+26.4.1	1007	fortress	96	176	0	
+26.4.1	1007	buried_treasure	-135	25	0	
+26.4.1	1007	buried_treasure	-135	105	0	
+26.4.1	1007	buried_treasure	-55	-167	0	
+26.4.1	1007	buried_treasure	9	25	0	
+26.4.1	1007	buried_treasure	41	153	0	
+26.4.1	1007	buried_treasure	73	-71	0	
+26.4.1	1007	buried_treasure	73	-23	0	
+26.4.1	1007	buried_treasure	153	25	0	
+26.4.1	1007	buried_treasure	169	-167	0	
+26.4.1	1007	buried_treasure	169	-151	0	
+26.4.1	1007	buried_treasure	201	9	0	
+26.4.1	1019	village	-256	-288	0	
+26.4.1	1019	village	-256	192	1	village_plains
+26.4.1	1019	village	48	-480	0	
+26.4.1	1019	village	288	400	0	
+26.4.1	1019	desert_pyramid	-480	-352	0	
+26.4.1	1019	desert_pyramid	-400	304	0	
+26.4.1	1019	desert_pyramid	16	-448	0	
+26.4.1	1019	desert_pyramid	64	256	0	
+26.4.1	1019	jungle_pyramid	-224	-480	1	jungle_pyramid
+26.4.1	1019	jungle_pyramid	-320	176	0	
+26.4.1	1019	jungle_pyramid	160	-320	0	
+26.4.1	1019	jungle_pyramid	128	128	0	
+26.4.1	1019	shipwreck	-384	-336	0	
+26.4.1	1019	shipwreck	-384	80	0	
+26.4.1	1019	shipwreck	240	-176	0	
+26.4.1	1019	shipwreck	144	112	0	
+26.4.1	1019	ruined_portal	-528	-448	1	ruined_portal_jungle
+26.4.1	1019	ruined_portal	-528	176	1	ruined_portal
+26.4.1	1019	ruined_portal	32	-528	1	ruined_portal_jungle
+26.4.1	1019	ruined_portal	96	128	1	ruined_portal
+26.4.1	1019	bastion_remnant	-304	16	1	bastion_remnant
+26.4.1	1019	bastion_remnant	192	-288	1	bastion_remnant
+26.4.1	1019	bastion_remnant	304	352	1	bastion_remnant
+26.4.1	1019	fortress	-256	-160	1	fortress
+26.4.1	1019	fortress	-304	16	0	
+26.4.1	1019	fortress	192	-288	0	
+26.4.1	1019	fortress	304	352	0	
+26.4.1	1019	buried_treasure	-135	-215	0	
+26.4.1	1019	buried_treasure	-135	105	0	
+26.4.1	1019	buried_treasure	-23	-215	0	
+26.4.1	1019	buried_treasure	9	25	0	
+26.4.1	1019	buried_treasure	25	121	0	
+26.4.1	1019	buried_treasure	41	169	0	
+26.4.1	1019	buried_treasure	73	-23	0	
+26.4.1	1019	buried_treasure	153	25	0	
+26.4.1	1019	buried_treasure	169	-167	0	
+26.4.1	1019	buried_treasure	169	-151	0	
+26.4.1	1019	buried_treasure	201	9	0	
+26.4.1	1023	village	-480	-288	0	
+26.4.1	1023	village	-288	192	0	
+26.4.1	1023	village	16	-448	0	
+26.4.1	1023	village	256	400	0	
+26.4.1	1023	desert_pyramid	-144	-224	0	
+26.4.1	1023	desert_pyramid	-176	288	0	
+26.4.1	1023	desert_pyramid	240	-448	0	
+26.4.1	1023	desert_pyramid	0	16	0	
+26.4.1	1023	jungle_pyramid	-384	-480	0	
+26.4.1	1023	jungle_pyramid	-480	160	0	
+26.4.1	1023	jungle_pyramid	16	-320	0	
+26.4.1	1023	jungle_pyramid	80	144	0	
+26.4.1	1023	shipwreck	-304	-336	0	
+26.4.1	1023	shipwreck	-352	144	0	
+26.4.1	1023	shipwreck	272	-112	0	
+26.4.1	1023	shipwreck	176	176	0	
+26.4.1	1023	ruined_portal	-496	-384	1	ruined_portal
+26.4.1	1023	ruined_portal	-496	240	1	ruined_portal_mountain
+26.4.1	1023	ruined_portal	64	-464	1	ruined_portal_jungle
+26.4.1	1023	ruined_portal	128	192	1	ruined_portal
+26.4.1	1023	bastion_remnant	-416	-384	1	bastion_remnant
+26.4.1	1023	bastion_remnant	-96	160	1	bastion_remnant
+26.4.1	1023	bastion_remnant	176	-80	0	
+26.4.1	1023	fortress	-416	-384	0	
+26.4.1	1023	fortress	-96	160	0	
+26.4.1	1023	fortress	176	-80	1	fortress
+26.4.1	1023	fortress	160	128	1	fortress
+26.4.1	1023	buried_treasure	-135	-215	0	
+26.4.1	1023	buried_treasure	-135	105	0	
+26.4.1	1023	buried_treasure	-55	-167	0	
+26.4.1	1023	buried_treasure	-55	89	0	
+26.4.1	1023	buried_treasure	-23	-215	0	
+26.4.1	1023	buried_treasure	9	25	0	
+26.4.1	1023	buried_treasure	41	169	0	
+26.4.1	1023	buried_treasure	73	-23	0	
+26.4.1	1023	buried_treasure	153	25	0	
+26.4.1	1023	buried_treasure	169	-167	0	
+26.4.1	1023	buried_treasure	169	-151	0	
+26.4.1	1023	buried_treasure	201	9	0	
+26.4.1	1032	village	-544	-192	1	village_desert
+26.4.1	1032	village	-144	288	1	village_desert
+26.4.1	1032	village	128	-336	1	village_savanna
+26.4.1	1032	village	384	96	0	
+26.4.1	1032	desert_pyramid	-464	-480	0	
+26.4.1	1032	desert_pyramid	-224	48	1	desert_pyramid
+26.4.1	1032	desert_pyramid	208	-464	0	
+26.4.1	1032	desert_pyramid	224	0	0	
+26.4.1	1032	jungle_pyramid	-384	-352	0	
+26.4.1	1032	jungle_pyramid	-160	304	0	
+26.4.1	1032	jungle_pyramid	288	-336	0	
+26.4.1	1032	jungle_pyramid	304	256	0	
+26.4.1	1032	shipwreck	-176	-272	0	
+26.4.1	1032	shipwreck	-192	64	0	
+26.4.1	1032	shipwreck	48	-192	0	
+26.4.1	1032	shipwreck	64	240	0	
+26.4.1	1032	ruined_portal	-544	-256	1	ruined_portal_jungle
+26.4.1	1032	ruined_portal	-288	64	1	ruined_portal_desert
+26.4.1	1032	ruined_portal	64	-336	1	ruined_portal
+26.4.1	1032	ruined_portal	208	128	1	ruined_portal
+26.4.1	1032	bastion_remnant	-256	-176	1	bastion_remnant
+26.4.1	1032	bastion_remnant	-288	208	1	bastion_remnant
+26.4.1	1032	bastion_remnant	192	-288	1	bastion_remnant
+26.4.1	1032	bastion_remnant	160	128	1	bastion_remnant
+26.4.1	1032	fortress	-256	-176	0	
+26.4.1	1032	fortress	-288	208	0	
+26.4.1	1032	fortress	192	-288	0	
+26.4.1	1032	fortress	160	128	0	
+26.4.1	1032	buried_treasure	-135	-215	0	
+26.4.1	1032	buried_treasure	-135	105	0	
+26.4.1	1032	buried_treasure	-55	-167	0	
+26.4.1	1032	buried_treasure	-55	89	0	
+26.4.1	1032	buried_treasure	-23	-215	0	
+26.4.1	1032	buried_treasure	9	25	0	
+26.4.1	1032	buried_treasure	73	-71	0	
+26.4.1	1032	buried_treasure	73	-23	0	
+26.4.1	1032	buried_treasure	153	25	1	buried_treasure
+26.4.1	1032	buried_treasure	169	-151	0	
+26.4.1	1032	buried_treasure	201	9	0	
+26.4.1	1034	village	-160	-384	1	village_desert
+26.4.1	1034	village	-544	96	1	village_desert
+26.4.1	1034	village	96	-144	0	
+26.4.1	1034	village	400	288	0	
+26.4.1	1034	desert_pyramid	-384	-352	1	desert_pyramid
+26.4.1	1034	desert_pyramid	-160	304	1	desert_pyramid
+26.4.1	1034	desert_pyramid	288	-336	0	
+26.4.1	1034	desert_pyramid	304	256	0	
+26.4.1	1034	jungle_pyramid	-336	-240	0	
+26.4.1	1034	jungle_pyramid	-384	48	0	
+26.4.1	1034	jungle_pyramid	48	-208	0	
+26.4.1	1034	jungle_pyramid	64	0	0	
+26.4.1	1034	shipwreck	-288	-272	0	
+26.4.1	1034	shipwreck	-256	208	0	
+26.4.1	1034	shipwreck	256	-320	1	shipwreck
+26.4.1	1034	shipwreck	272	112	0	
+26.4.1	1034	ruined_portal	-560	-272	1	ruined_portal_desert
+26.4.1	1034	ruined_portal	-304	32	1	ruined_portal_desert
+26.4.1	1034	ruined_portal	48	-384	1	ruined_portal_ocean
+26.4.1	1034	ruined_portal	192	112	1	ruined_portal_mountain
+26.4.1	1034	bastion_remnant	-112	-192	1	bastion_remnant
+26.4.1	1034	bastion_remnant	336	-224	0	
+26.4.1	1034	bastion_remnant	240	192	1	bastion_remnant
+26.4.1	1034	fortress	-112	-192	0	
+26.4.1	1034	fortress	-208	16	1	fortress
+26.4.1	1034	fortress	336	-224	1	fortress
+26.4.1	1034	fortress	240	192	0	
+26.4.1	1034	buried_treasure	-135	-215	0	
+26.4.1	1034	buried_treasure	-135	105	0	
+26.4.1	1034	buried_treasure	-55	-167	0	
+26.4.1	1034	buried_treasure	-55	89	0	
+26.4.1	1034	buried_treasure	-23	-215	0	
+26.4.1	1034	buried_treasure	9	25	0	
+26.4.1	1034	buried_treasure	73	-23	0	
+26.4.1	1034	buried_treasure	121	-23	0	
+26.4.1	1034	buried_treasure	121	185	0	
+26.4.1	1034	buried_treasure	153	25	0	
+26.4.1	1034	buried_treasure	201	9	0	
+26.4.1	1040	village	-416	-176	0	
+26.4.1	1040	village	-208	288	0	
+26.4.1	1040	village	80	-336	0	
+26.4.1	1040	village	288	0	1	village_desert
+26.4.1	1040	desert_pyramid	-496	-240	0	
+26.4.1	1040	desert_pyramid	-160	48	0	
+26.4.1	1040	desert_pyramid	288	-208	0	
+26.4.1	1040	desert_pyramid	240	208	0	
+26.4.1	1040	jungle_pyramid	-416	-496	0	
+26.4.1	1040	jungle_pyramid	-464	304	0	
+26.4.1	1040	jungle_pyramid	352	-336	0	
+26.4.1	1040	jungle_pyramid	320	80	0	
+26.4.1	1040	shipwreck	-144	-288	1	shipwreck
+26.4.1	1040	shipwreck	-80	16	1	shipwreck
+26.4.1	1040	shipwreck	112	-384	1	shipwreck
+26.4.1	1040	shipwreck	128	48	0	
+26.4.1	1040	ruined_portal	-464	-496	1	ruined_portal_ocean
+26.4.1	1040	ruined_portal	-624	192	1	ruined_portal_desert
+26.4.1	1040	ruined_portal	256	-336	1	ruined_portal_desert
+26.4.1	1040	ruined_portal	160	384	1	ruined_portal_desert
+26.4.1	1040	bastion_remnant	-80	192	1	bastion_remnant
+26.4.1	1040	bastion_remnant	96	-336	1	bastion_remnant
+26.4.1	1040	fortress	-192	-256	1	fortress
+26.4.1	1040	fortress	-80	192	0	
+26.4.1	1040	fortress	96	-336	0	
+26.4.1	1040	fortress	224	32	1	fortress
+26.4.1	1040	buried_treasure	-135	-215	0	
+26.4.1	1040	buried_treasure	-135	105	0	
+26.4.1	1040	buried_treasure	-55	89	0	
+26.4.1	1040	buried_treasure	-23	-215	0	
+26.4.1	1040	buried_treasure	9	-39	0	
+26.4.1	1040	buried_treasure	9	25	0	
+26.4.1	1040	buried_treasure	25	121	0	
+26.4.1	1040	buried_treasure	73	-23	0	
+26.4.1	1040	buried_treasure	121	-23	0	
+26.4.1	1040	buried_treasure	121	185	0	
+26.4.1	1040	buried_treasure	153	25	0	
+26.4.1	1040	buried_treasure	169	-167	0	
+26.4.1	1058	village	-336	-400	1	village_desert
+26.4.1	1058	village	-352	32	0	
+26.4.1	1058	village	144	-144	1	village_desert
+26.4.1	1058	village	0	224	0	
+26.4.1	1058	desert_pyramid	-176	-352	0	
+26.4.1	1058	desert_pyramid	-384	112	0	
+26.4.1	1058	desert_pyramid	224	-336	1	desert_pyramid
+26.4.1	1058	desert_pyramid	176	80	1	desert_pyramid
+26.4.1	1058	jungle_pyramid	-416	-224	0	
+26.4.1	1058	jungle_pyramid	-224	240	0	
+26.4.1	1058	jungle_pyramid	272	-224	0	
+26.4.1	1058	jungle_pyramid	336	336	0	
+26.4.1	1058	shipwreck	-80	-352	0	
+26.4.1	1058	shipwreck	-80	0	1	shipwreck
+26.4.1	1058	shipwreck	192	-128	0	
+26.4.1	1058	shipwreck	160	176	0	
+26.4.1	1058	ruined_portal	-592	-400	1	ruined_portal_ocean
+26.4.1	1058	ruined_portal	-624	128	1	ruined_portal_ocean
+26.4.1	1058	ruined_portal	0	-544	1	ruined_portal_desert
+26.4.1	1058	ruined_portal	0	80	1	ruined_portal_ocean
+26.4.1	1058	bastion_remnant	-416	128	1	bastion_remnant
+26.4.1	1058	bastion_remnant	256	240	1	bastion_remnant
+26.4.1	1058	fortress	-112	-128	1	fortress
+26.4.1	1058	fortress	-416	128	0	
+26.4.1	1058	fortress	128	-192	1	fortress
+26.4.1	1058	fortress	256	240	0	
+26.4.1	1058	buried_treasure	-183	25	0	
+26.4.1	1058	buried_treasure	-135	-215	0	
+26.4.1	1058	buried_treasure	-135	105	0	
+26.4.1	1058	buried_treasure	-55	89	0	
+26.4.1	1058	buried_treasure	-23	-215	0	
+26.4.1	1058	buried_treasure	-23	249	0	
+26.4.1	1058	buried_treasure	9	25	0	
+26.4.1	1058	buried_treasure	25	121	0	
+26.4.1	1058	buried_treasure	121	185	0	
+26.4.1	1058	buried_treasure	153	25	0	
+26.4.1	1058	buried_treasure	201	9	0	
+26.4.1	1058	buried_treasure	201	41	0	
+26.4.1	1058	buried_treasure	233	-39	0	
