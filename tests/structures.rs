@@ -100,7 +100,7 @@ fn structures_match_the_game() {
             }
             "shipwreck" => {
                 info.shipwrecks.push(pos);
-                let kept = shipwreck::shipwreck_biome(&mut info, &mut generator);
+                let kept = shipwreck::shipwreck_biome(&mut info, v, &mut generator);
                 // The filter drops beached wrecks on purpose.
                 Some(if f[6] == "shipwreck_beached" { !kept } else { kept })
             }
