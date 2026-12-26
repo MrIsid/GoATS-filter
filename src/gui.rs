@@ -1,7 +1,7 @@
 //! The desktop window: a form for the filters, a start/stop button and the list of found seeds.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use eframe::egui;
@@ -137,11 +137,13 @@ struct MapView {
     overworld: Vec<Marker>,
     netherworld: Vec<Marker>,
     biomes: Vec<i32>,
+    /// The biomes being generated on another thread, so the window keeps animating meanwhile.
+    pending: Option<mpsc::Receiver<Vec<i32>>>,
     texture: Option<egui::TextureHandle>,
 }
 
 impl MapView {
-    fn new(seed: i64, info: &SeedInfo, filter: &Filter) -> Self {
+    fn new(ctx: &egui::Context, seed: i64, info: &SeedInfo, filter: &Filter) -> Self {
         use egui::Color32 as C;
         let mut overworld = Vec::new();
         let mut netherworld = Vec::new();
@@ -225,9 +227,10 @@ impl MapView {
             overworld,
             netherworld,
             biomes: Vec::new(),
+            pending: None,
             texture: None,
         };
-        map.generate();
+        map.generate(ctx);
         map
     }
 
@@ -236,17 +239,24 @@ impl MapView {
         -(MAP_CELLS as i32 / 2) * self.scale
     }
 
-    fn generate(&mut self) {
-        let mut generator = Generator::new(self.mc_version);
-        if self.nether {
-            generator.apply_nether(self.seed);
-        } else {
-            generator.apply_overworld(self.seed);
-        }
-        let corner = -(MAP_CELLS as i32 / 2);
-        self.biomes = generator
-            .biomes(self.scale, corner, corner, MAP_CELLS, MAP_CELLS)
-            .unwrap_or_default();
+    fn generate(&mut self, ctx: &egui::Context) {
+        let (mc_version, nether, seed, scale) = (self.mc_version, self.nether, self.seed, self.scale);
+        let (sender, receiver) = mpsc::channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let mut generator = Generator::new(mc_version);
+            if nether {
+                generator.apply_nether(seed);
+            } else {
+                generator.apply_overworld(seed);
+            }
+            let corner = -(MAP_CELLS as i32 / 2);
+            let biomes = generator.biomes(scale, corner, corner, MAP_CELLS, MAP_CELLS);
+            let _ = sender.send(biomes.unwrap_or_default());
+            ctx.request_repaint();
+        });
+        self.biomes.clear();
+        self.pending = Some(receiver);
         self.texture = None;
     }
 
@@ -281,19 +291,36 @@ impl MapView {
                 changed |= ui.selectable_value(&mut self.scale, scale, label).changed();
             }
             if changed {
-                self.generate();
+                self.generate(ui.ctx());
             }
         });
 
+        if let Some(pending) = &self.pending {
+            match pending.try_recv() {
+                Ok(biomes) => {
+                    self.biomes = biomes;
+                    self.pending = None;
+                }
+                Err(mpsc::TryRecvError::Empty) => {
+                    ui.spinner();
+                    return;
+                }
+                Err(mpsc::TryRecvError::Disconnected) => self.pending = None,
+            }
+        }
         if self.biomes.is_empty() {
             ui.weak("Cubiomes cannot draw this map.");
             return;
         }
-        let image = self.image();
-        let texture = self
-            .texture
-            .get_or_insert_with(|| ui.ctx().load_texture("map", image, egui::TextureOptions::NEAREST))
-            .clone();
+        let texture = match &self.texture {
+            Some(texture) => texture.clone(),
+            None => {
+                let texture = ui
+                    .ctx()
+                    .load_texture("map", self.image(), egui::TextureOptions::NEAREST);
+                self.texture.insert(texture).clone()
+            }
+        };
 
         let side = ui.available_width().min(ui.available_height() - 90.0).max(128.0);
         let (rect, response) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::hover());
@@ -1102,7 +1129,7 @@ impl App {
                                     ctx.copy_text(found.seed.to_string());
                                 }
                                 if ui.button("Map").on_hover_text("Show the biome map").clicked() {
-                                    open_map = Some(MapView::new(found.seed, &found.info, &run.filter));
+                                    open_map = Some(MapView::new(&ctx, found.seed, &found.info, &run.filter));
                                 }
                                 ui.label(egui::RichText::new(format!("{:>20}", found.seed)).monospace().strong());
                                 ui.label(&found.details);
@@ -1159,26 +1186,26 @@ impl eframe::App for App {
                     );
                 });
             });
-        if let Some(map) = &mut self.map {
-            let mut open = self.map_open;
-            // Leave room for the search controls and the seed list.
-            let max_width = (ctx.available_rect().width() - 260.0).max(160.0);
-            egui::SidePanel::right("map")
-                .resizable(true)
-                .default_width(460.0)
-                .max_width(max_width)
-                .show_animated(ctx, self.map_open, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.heading("Map");
-                        ui.monospace(map.seed.to_string());
-                        if ui.button("Close").clicked() {
-                            open = false;
-                        }
-                    });
-                    map.ui(ui);
+        // Shown every frame, also before the first map, so that the first opening slides in too.
+        let mut open = self.map_open;
+        // Leave room for the search controls and the seed list.
+        let max_width = (ctx.available_rect().width() - 260.0).max(160.0);
+        egui::SidePanel::right("map")
+            .resizable(true)
+            .default_width(460.0)
+            .max_width(max_width)
+            .show_animated(ctx, self.map_open, |ui| {
+                let Some(map) = &mut self.map else { return };
+                ui.horizontal_wrapped(|ui| {
+                    ui.heading("Map");
+                    ui.monospace(map.seed.to_string());
+                    if ui.button("Close").clicked() {
+                        open = false;
+                    }
                 });
-            self.map_open = open;
-        }
+                map.ui(ui);
+            });
+        self.map_open = open;
         egui::CentralPanel::default().show(ctx, |ui| self.results_ui(ui));
         if running {
             ctx.request_repaint_after(Duration::from_millis(200));
