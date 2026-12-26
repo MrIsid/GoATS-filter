@@ -316,14 +316,24 @@ impl MapView {
         let mut status = String::new();
         if let Some(pointer) = response.hover_pos() {
             let offset = (pointer - rect.min) * (blocks / side);
-            let (x, z) = ((origin + offset.x).floor() as i32, (origin + offset.y).floor() as i32);
-            let cell = |v: i32| ((v - self.origin()) / self.scale).clamp(0, MAP_CELLS as i32 - 1) as usize;
+            let nearest = self
+                .markers()
+                .iter()
+                .map(|m| (to_screen(m.pos).distance(pointer), m))
+                .filter(|(distance, _)| *distance < 8.0)
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            // Over a marker, describe the structure's own position rather than the pointer's.
+            let (x, z) = match nearest {
+                Some((_, marker)) => (marker.pos.x, marker.pos.z),
+                None => ((origin + offset.x).floor() as i32, (origin + offset.y).floor() as i32),
+            };
+            let cell = |v: i32| ((v - self.origin()).div_euclid(self.scale)).clamp(0, MAP_CELLS as i32 - 1) as usize;
             let id = self.biomes[cell(z) * MAP_CELLS + cell(x)];
             let biome = cubiomes::biome_name(self.mc_version, id).unwrap_or("unknown");
-            status = format!("x {x}, z {z}   {biome}");
-            if let Some(marker) = self.markers().iter().find(|m| to_screen(m.pos).distance(pointer) < 8.0) {
-                status = format!("{} at ({}, {})   {biome}", marker.name, marker.pos.x, marker.pos.z);
-            }
+            status = match nearest {
+                Some((_, marker)) => format!("{} at ({x}, {z})   {biome}", marker.name),
+                None => format!("x {x}, z {z}   {biome}"),
+            };
         }
         ui.monospace(status);
 
@@ -961,8 +971,10 @@ impl eframe::App for App {
             egui::SidePanel::right("map")
                 .resizable(true)
                 .default_width(420.0)
+                // Leave room for the search controls and the seed list.
+                .max_width((ctx.available_rect().width() - 260.0).max(160.0))
                 .show(ctx, |ui| {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.heading("Map");
                         ui.monospace(map.seed.to_string());
                         if ui.button("Close").clicked() {
