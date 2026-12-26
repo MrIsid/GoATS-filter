@@ -530,7 +530,10 @@ impl MapView {
             let kinds: Vec<Kind> = Kind::ALL
                 .iter()
                 .copied()
-                .filter(|kind| kind.exists(self.mc_version, self.nether))
+                .filter(|kind| {
+                    kind.exists(self.mc_version, self.nether)
+                        || self.found[usize::from(self.nether)].iter().any(|f| f.kind == *kind)
+                })
                 .collect();
             ui.menu_button("Structures", |ui| {
                 ui.horizontal(|ui| {
