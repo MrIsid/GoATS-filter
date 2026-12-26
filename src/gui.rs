@@ -1132,13 +1132,14 @@ impl eframe::App for App {
                     ui.label(egui::RichText::new("GoATS").size(24.0).strong().color(ACCENT));
                     ui.label(egui::RichText::new("Minecraft seed finder").weak());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // Fixed sizes, one click each: the buttons move when the text size changes.
                         let zoom = ctx.zoom_factor();
-                        if ui.button("A+").on_hover_text("Larger text").clicked() {
-                            ctx.set_zoom_factor((zoom + 0.1).min(3.0));
+                        for (name, size) in [("XL", 1.5), ("L", 1.25), ("M", 1.0), ("S", 0.85)] {
+                            if ui.selectable_label((zoom - size).abs() < 0.01, name).clicked() {
+                                ctx.set_zoom_factor(size);
+                            }
                         }
-                        if ui.button("A\u{2212}").on_hover_text("Smaller text").clicked() {
-                            ctx.set_zoom_factor((zoom - 0.1).max(0.5));
-                        }
+                        ui.label(egui::RichText::new("Text size").weak());
                     });
                 });
             });
