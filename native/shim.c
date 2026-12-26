@@ -2,6 +2,7 @@
 // The static asserts pin every constant and layout the Rust side hardcodes.
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "../submodules/cubiomes/biomenoise.h"
 #include "../submodules/cubiomes/finders.h"
@@ -43,4 +44,17 @@ int goats_fortress_spawners(int mc, uint64_t seed, int chunkX, int chunkZ, Pos3*
 	}
 
 	return count;
+}
+
+// Fills out with the biome ids of an sx by sz area, row by row. Returns 0 on success.
+int goats_gen_biomes(const Generator* g, int* out, int scale, int x, int z, int sx, int sz, int y) {
+	Range r = {scale, x, z, sx, sz, y, 1};
+	int* cache = allocCache(g, r);
+	if (!cache) return 1;
+
+	int err = genBiomes(g, cache, r);
+	if (!err) memcpy(out, cache, sizeof(int) * sx * sz);
+	free(cache);
+
+	return err;
 }
