@@ -743,7 +743,10 @@ impl MapView {
 
 impl Drop for MapView {
     fn drop(&mut self) {
+        // Under the lock, so that no worker misses it between its check and its wait.
+        let jobs = self.queue.jobs.lock().unwrap();
         self.queue.closed.store(true, Ordering::Relaxed);
+        drop(jobs);
         self.queue.wake.notify_all();
     }
 }
