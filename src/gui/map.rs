@@ -501,7 +501,7 @@ impl MapView {
 
     fn controls(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            if self.mc_version >= mc::MC_1_16_1 {
+            {
                 let before = self.nether;
                 ui.selectable_value(&mut self.nether, false, "Overworld");
                 ui.selectable_value(&mut self.nether, true, "Nether");

@@ -74,3 +74,19 @@ fn area_structures_match_single_lookups() {
         assert!(places(structure::BASTION).all(|bastion| bastion != fortress));
     }
 }
+
+/// Before 1.16 the nether is one biome, and its fortresses can still be listed.
+#[test]
+fn old_nether_has_fortresses() {
+    use goats::cubiomes::structure;
+    for version in [mc::MC_1_9, mc::MC_1_13, mc::MC_1_15] {
+        let mut generator = Generator::new(version);
+        generator.apply_nether(123);
+        assert!(generator
+            .biomes(4, 0, 0, 8, 8)
+            .is_some_and(|biomes| biomes.iter().all(|&id| id == 8)));
+        assert!(!generator
+            .structures(-2048, -2048, 2048, 2048, &[structure::FORTRESS])
+            .is_empty());
+    }
+}
