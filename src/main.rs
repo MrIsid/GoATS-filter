@@ -1,3 +1,6 @@
+#[cfg(feature = "gui")]
+mod gui;
+
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::process::ExitCode;
@@ -6,7 +9,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use goats::filter::Filter;
 use goats::search;
 
-const USAGE: &str = "Usage: goats [THREADS] [--filter FILE] [--seed-info FILE] [--rng-seed N]
+const USAGE: &str = "Usage: goats                 opens the window
+       goats [THREADS] [--filter FILE] [--seed-info FILE] [--rng-seed N]
 
   THREADS           number of search threads (default 1)
   --filter FILE     filter code written by config.py (default data/filter.txt)
@@ -45,6 +49,17 @@ fn parse_args() -> Result<Args, String> {
 }
 
 fn main() -> ExitCode {
+    #[cfg(feature = "gui")]
+    if std::env::args().len() == 1 {
+        return match gui::run() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("Cannot open the window ({error}).\n\n{USAGE}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+
     let args = match parse_args() {
         Ok(args) => args,
         Err(message) if message.is_empty() => {
