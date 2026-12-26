@@ -210,8 +210,8 @@ pub struct MapView {
     hidden: HashSet<Kind>,
     /// The marker clicked last, whose details are shown under the map.
     selected: Option<Marker>,
-    /// The chests of a marker, kept while it stays selected.
-    chests: Option<(Marker, Chests)>,
+    /// The chests of a marker of a dimension (nether or not), kept while it stays selected.
+    chests: Option<(Marker, bool, Chests)>,
     /// The room the details took in the last frame, kept free under the map.
     details_height: f32,
     icons: Vec<egui::TextureHandle>,
@@ -830,8 +830,12 @@ impl MapView {
 
     fn details(&mut self, ui: &mut egui::Ui) {
         let Some(marker) = self.selected else { return };
-        if self.chests.as_ref().is_none_or(|(of, _)| *of != marker) {
-            self.chests = Some((marker, self.chests_of(marker)));
+        if self
+            .chests
+            .as_ref()
+            .is_none_or(|&(of, nether, _)| (of, nether) != (marker, self.nether))
+        {
+            self.chests = Some((marker, self.nether, self.chests_of(marker)));
         }
         let (x, z) = (marker.pos.x, marker.pos.z);
         let mut close = false;
@@ -886,7 +890,7 @@ impl MapView {
                         .on_hover_text("Only these items are calculated; the chest also holds other loot.");
                 });
             }
-            match self.chests.as_ref().map(|(_, chests)| chests) {
+            match self.chests.as_ref().map(|(_, _, chests)| chests) {
                 Some(Chests::OtherVersion) => {
                     ui.weak("Chest contents are calculated for Minecraft 1.21 only.");
                 }
@@ -894,22 +898,33 @@ impl MapView {
                     ui.weak("A ship on a beach: its chests are not calculated.");
                 }
                 Some(Chests::Found(chests)) => {
-                    for chest in chests {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.label(format!("{}:", chest.name))
-                                .on_hover_text(format!("At {}, {}", chest.pos.x, chest.pos.z));
-                            for stack in &chest.items {
-                                let text = format!("{} {}", stack.count, item_name(stack));
-                                ui.label(egui::RichText::new(text).color(super::ACCENT));
+                    // A full chest is long: it scrolls rather than push the map out of a small window.
+                    let room = (ui.ctx().screen_rect().height() * 0.3).max(60.0);
+                    egui::ScrollArea::vertical()
+                        .id_salt("chests")
+                        .max_height(room)
+                        .show(ui, |ui| {
+                            for chest in chests {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(format!("{}:", chest.name))
+                                        .on_hover_text(format!("At {}, {}", chest.pos.x, chest.pos.z));
+                                    for stack in &chest.items {
+                                        let text = format!("{} {}", stack.count, item_name(stack));
+                                        ui.label(egui::RichText::new(text).color(super::ACCENT));
+                                    }
+                                });
                             }
                         });
-                    }
-                    if marker.kind == Kind::RuinedPortal {
-                        ui.weak("Likely contents (hover for why)").on_hover_text(
-                            "The game has a portal type per group of biomes. GoATS takes the type from the \
-                             surface biome, which can be wrong for a portal buried in a cave.",
-                        );
-                    }
+                    ui.horizontal_wrapped(|ui| {
+                        ui.weak("As in Minecraft 1.21 to 1.21.4.")
+                            .on_hover_text("Later releases changed these loot tables.");
+                        if marker.kind == Kind::RuinedPortal {
+                            ui.weak("Likely contents (hover for why).").on_hover_text(
+                                "The game has a portal type per group of biomes. GoATS takes the type from the \
+                                 surface biome, which can be wrong for a portal buried in a cave.",
+                            );
+                        }
+                    });
                 }
                 _ => {}
             }
