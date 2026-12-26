@@ -10,3 +10,4 @@ seed.exe
 *.txt
 # Rust
 target
+tools/mc-reference/__pycache__/

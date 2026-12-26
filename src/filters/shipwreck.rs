@@ -8,7 +8,7 @@ use crate::rng::{carver_rng, legacy_feature_rng, pick_weighted, xoroshiro_featur
 const TYPE_PIECES: [i32; 10] = [0, 0, 2, 1, 0, 2, 1, 0, 2, 1];
 
 /// Rotation (0-3) and type (0-9) of the shipwreck starting at this position.
-fn ship_layout(seed: i64, pos: Pos) -> (usize, usize) {
+pub fn ship_layout(seed: i64, pos: Pos) -> (usize, usize) {
     let mut rng = carver_rng(seed, pos.x >> 4, pos.z >> 4);
     let rotation = rng.next_int(4);
     let kind = rng.next_int(10);
@@ -48,7 +48,7 @@ pub fn shipwreck_biome(info: &mut SeedInfo, mc_version: i32, overworld: &mut Gen
 
 /// Loot table seed of a shipwreck chest. chunk_x/chunk_z are the block coordinates of the
 /// chunk holding the chest; skip is the number of random calls made before the chest.
-fn ship_loot_table_seed(seed: i64, chunk_x: i32, chunk_z: i32, skip: i32, mc_version: i32) -> i64 {
+pub fn ship_loot_table_seed(seed: i64, chunk_x: i32, chunk_z: i32, skip: i32, mc_version: i32) -> i64 {
     let salt = if mc_version >= mc::MC_1_16 { 40006 } else { 30007 };
 
     if mc_version >= mc::MC_1_18 {

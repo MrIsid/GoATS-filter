@@ -48,13 +48,17 @@ pub mod structure {
 }
 
 pub mod biome {
+    pub const OCEAN: i32 = 0;
     pub const PLAINS: i32 = 1;
+    pub const MOUNTAINS: i32 = 3;
     pub const DESERT: i32 = 2;
     pub const TAIGA: i32 = 5;
     pub const SWAMP: i32 = 6;
     pub const SNOWY_TUNDRA: i32 = 12;
     pub const JUNGLE: i32 = 21;
     pub const SAVANNA: i32 = 35;
+    pub const MEADOW: i32 = 177;
+    pub const CHERRY_GROVE: i32 = 185;
     pub const DEEP_WARM_OCEAN: i32 = 47;
     pub const DEEP_LUKEWARM_OCEAN: i32 = 48;
 }
@@ -134,6 +138,7 @@ extern "C" {
         out: *mut Structure,
         max: c_int,
     ) -> c_int;
+    fn goats_portal_variant(mc: c_int, seed: u64, x: c_int, z: c_int, biome: c_int, out: *mut c_int) -> c_int;
     fn initBiomeColors(colors: *mut [u8; 3]);
     fn biome2str(mc: c_int, id: c_int) -> *const std::ffi::c_char;
 }
@@ -309,4 +314,30 @@ pub fn biome_name(mc_version: i32, id: i32) -> Option<&'static str> {
         return None;
     }
     unsafe { std::ffi::CStr::from_ptr(name) }.to_str().ok()
+}
+
+/// The template of a ruined portal in the overworld.
+#[derive(Clone, Copy, Debug)]
+pub struct PortalVariant {
+    /// Biome category of the portal type: plains (standard), desert, jungle, swamp, mountains or ocean.
+    pub category: i32,
+    pub giant: bool,
+    /// Template number, from 1.
+    pub template: usize,
+    pub rotation: usize,
+    /// Cubiomes' mirror flag: set when the game leaves the template unmirrored.
+    pub mirror: bool,
+}
+
+/// The template of the ruined portal starting at a block position, standing in the given biome.
+pub fn portal_variant(mc_version: i32, seed: i64, pos: Pos, biome: i32) -> Option<PortalVariant> {
+    let mut out = [0; 5];
+    let found = unsafe { goats_portal_variant(mc_version, seed as u64, pos.x, pos.z, biome, out.as_mut_ptr()) };
+    (found != 0).then(|| PortalVariant {
+        category: out[0],
+        giant: out[1] != 0,
+        template: out[2] as usize,
+        rotation: out[3] as usize,
+        mirror: out[4] != 0,
+    })
 }

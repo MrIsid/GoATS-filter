@@ -60,7 +60,7 @@ class Server:
         (self.dir / "eula.txt").write_text("eula=true\n")
         (self.dir / "server.properties").write_text(
             f"level-seed={seed}\nserver-ip=127.0.0.1\nserver-port={port}\nonline-mode=false\nview-distance=2\n"
-            "simulation-distance=2\nspawn-protection=0\nmax-players=1\nsync-chunk-writes=false\n"
+            "simulation-distance=2\nspawn-protection=0\nmax-players=1\nsync-chunk-writes=false\npause-when-empty-seconds=-1\n"
         )
         self.proc = subprocess.Popen(
             [java, "-Xmx2g", "-jar", str(jar), "nogui"], cwd=self.dir, text=True,

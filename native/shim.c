@@ -111,3 +111,16 @@ int goats_structures(Generator* g, int x0, int z0, int x1, int z1, const int* ty
 
 	return count;
 }
+
+/* Template of the ruined portal starting at a block position, for the biome it stands in.
+ * out: biome category of the portal type, giant, template number, rotation, cubiomes' mirror flag. */
+int goats_portal_variant(int mc, uint64_t seed, int x, int z, int biome, int* out) {
+    StructureVariant sv;
+    if (!getVariant(&sv, Ruined_Portal, mc, seed, x, z, biome)) return 0;
+    out[0] = sv.biome;
+    out[1] = sv.giant;
+    out[2] = sv.start;
+    out[3] = sv.rotation;
+    out[4] = sv.mirror;
+    return 1;
+}
