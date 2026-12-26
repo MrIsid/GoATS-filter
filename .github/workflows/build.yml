@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            name: linux-x86_64
+            file: goats-linux-x86_64.tar.gz
+          - os: windows-latest
+            name: windows-x86_64
+            file: target/release/goats.exe
+          - os: macos-latest
+            name: macos-arm64
+            file: goats-macos-arm64.tar.gz
+    runs-on: ${{ matrix.os }}
+    env:
+      # Links the C runtime into the Windows executable so it runs without extra DLLs.
+      RUSTFLAGS: ${{ matrix.os == 'windows-latest' && '-C target-feature=+crt-static' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test
+        run: cargo test --release
+      - name: Compare with the C filters
+        if: runner.os == 'Linux'
+        run: cargo test --release --features c-oracle
+      - name: Build
+        run: cargo build --release
+      # Uploaded files lose their executable permission, so Linux and macOS get an archive that keeps it.
+      - name: Pack
+        if: runner.os != 'Windows'
+        run: tar -czf goats-${{ matrix.name }}.tar.gz -C target/release goats
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goats-${{ matrix.name }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error

@@ -10,6 +10,10 @@ fn main() {
 
     let mut build = cc::Build::new();
     build.opt_level(3).flag_if_supported("-fwrapv").warnings(false);
+    // The Microsoft compiler only accepts _Static_assert in C11 mode.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        build.flag("/std:c11");
+    }
     for name in [
         "biomenoise",
         "biomes",
@@ -41,5 +45,7 @@ fn main() {
             .file("native/oracle.c");
     }
     build.compile("goats_native");
-    println!("cargo:rustc-link-lib=m");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        println!("cargo:rustc-link-lib=m");
+    }
 }
