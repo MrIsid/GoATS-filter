@@ -276,6 +276,57 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     response
 }
 
+/// A cell of a drop-down list: filled on hover, in the accent colour when chosen.
+fn menu_item(ui: &mut egui::Ui, selected: bool, text: &str) -> egui::Response {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let height = ui.fonts(|fonts| fonts.row_height(&font)) + 10.0;
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(height * 2.2, height), egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        let hover = ui.ctx().animate_bool_responsive(response.id, response.hovered());
+        let fill = if selected {
+            ACCENT.gamma_multiply(0.22)
+        } else {
+            CARD.lerp_to_gamma(CONTROL, hover)
+        };
+        ui.painter().rect_filled(rect, 6.0, fill);
+        let color = if selected { ACCENT } else { ui.visuals().text_color() };
+        ui.painter()
+            .text(rect.center(), egui::Align2::CENTER_CENTER, text, font, color);
+    }
+    response
+}
+
+/// A count with a unit that grows with it: 950, 12.3 K, 4.5 M, 1.2 B, 3.4 T.
+fn short_count(count: f64) -> String {
+    const UNITS: [&str; 5] = ["", " K", " M", " B", " T"];
+    let mut value = count.max(0.0);
+    let mut unit = 0;
+    // 999.95 would be shown as 1000.0, so it already belongs to the next unit.
+    while value >= 999.95 && unit + 1 < UNITS.len() {
+        value /= 1000.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{value:.0}")
+    } else if value < 99.95 {
+        format!("{value:.1}{}", UNITS[unit])
+    } else {
+        format!("{value:.0}{}", UNITS[unit])
+    }
+}
+
+/// Seconds as "12.3 s", "4 m 05 s" or "2 h 03 m".
+fn short_time(seconds: f64) -> String {
+    let whole = seconds as u64;
+    if whole < 60 {
+        format!("{seconds:.1} s")
+    } else if whole < 3600 {
+        format!("{} m {:02} s", whole / 60, whole % 60)
+    } else {
+        format!("{} h {:02} m", whole / 3600, whole / 60 % 60)
+    }
+}
+
 /// A large rounded button in a solid colour.
 fn primary_button(ui: &mut egui::Ui, text: &str, color: egui::Color32) -> egui::Response {
     ui.add(
@@ -590,13 +641,28 @@ impl App {
 
         ui.horizontal(|ui| {
             ui.label("Minecraft version");
-            egui::ComboBox::from_id_salt("version")
-                .selected_text(format!("1.{v}"))
-                .show_ui(ui, |ui| {
-                    for version in (FIRST_VERSION..=LAST_VERSION).rev() {
-                        ui.selectable_value(&mut self.version, version, format!("1.{version}"));
-                    }
-                });
+            // Not a ComboBox: its list always sits in a scroll area, whose bar gets in the way.
+            let button = ui.add(egui::Button::new(format!("1.{v}   \u{23F7}")).min_size(egui::vec2(84.0, 0.0)));
+            let popup = ui.make_persistent_id("minecraft_version");
+            if button.clicked() {
+                ui.memory_mut(|memory| memory.toggle_popup(popup));
+            }
+            let close = egui::PopupCloseBehavior::CloseOnClickOutside;
+            egui::popup_below_widget(ui, popup, &button, close, |ui| {
+                // A grid, newest first.
+                ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
+                let versions: Vec<i64> = (FIRST_VERSION..=LAST_VERSION).rev().collect();
+                for row in versions.chunks(3) {
+                    ui.horizontal(|ui| {
+                        for &version in row {
+                            if menu_item(ui, self.version == version, &format!("1.{version}")).clicked() {
+                                self.version = version;
+                                ui.memory_mut(|memory| memory.close_popup());
+                            }
+                        }
+                    });
+                }
+            });
         });
         if v == 21 {
             ui.small("1.21 uses the rules of 1.21.2 and later. 26.x mostly follows them but is not fully verified.");
@@ -895,13 +961,13 @@ impl App {
                 let checked = run.shared.control.checked.load(Ordering::Relaxed);
                 let found = run.shared.results.lock().unwrap().len();
                 stat(ui, "Found", found.to_string());
-                stat(ui, "Checked", format!("{:.1} M", checked as f64 / 1e6));
+                stat(ui, "Checked", short_count(checked as f64));
                 stat(
                     ui,
                     "Speed",
-                    format!("{:.1} M/s", checked as f64 / 1e6 / elapsed.max(0.001)),
+                    format!("{}/s", short_count(checked as f64 / elapsed.max(0.001))),
                 );
-                stat(ui, "Time", format!("{elapsed:.1} s"));
+                stat(ui, "Time", short_time(elapsed));
             }
         });
         if !self.message.is_empty() {
@@ -1188,6 +1254,28 @@ mod tests {
         let parsed = Filter::parse(&code).unwrap();
         filter.mc_version = parsed.mc_version;
         assert_eq!(parsed, filter);
+    }
+
+    #[test]
+    fn counts_and_times_pick_their_unit() {
+        let counts = [
+            (0.0, "0"),
+            (999.0, "999"),
+            (1000.0, "1.0 K"),
+            (999_949.0, "1000 K"),
+            (999_950.0, "1.0 M"),
+            (27_500_000.0, "27.5 M"),
+            (150_000_000.0, "150 M"),
+            (2_340_000_000.0, "2.3 B"),
+            (5.6e12, "5.6 T"),
+            (7.0e15, "7000 T"),
+        ];
+        for (count, text) in counts {
+            assert_eq!(short_count(count), text);
+        }
+        assert_eq!(short_time(4.14), "4.1 s");
+        assert_eq!(short_time(245.9), "4 m 05 s");
+        assert_eq!(short_time(7390.0), "2 h 03 m");
     }
 
     #[test]

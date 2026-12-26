@@ -7,6 +7,7 @@ use std::sync::{mpsc, Arc, Condvar, Mutex};
 use eframe::egui;
 use goats::cubiomes::{self, mc, structure, Generator, Pos, Strongholds};
 use goats::filter::{Filter, SeedInfo};
+use goats::filters::buried_treasure::{bt_loot_table_seed, bt_roll_loot};
 
 use super::icons;
 
@@ -153,7 +154,7 @@ impl Kind {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct Marker {
     kind: Kind,
     pos: Pos,
@@ -205,6 +206,10 @@ pub struct MapView {
     queue: Arc<Queue>,
     results: mpsc::Receiver<Done>,
     hidden: HashSet<Kind>,
+    /// The marker clicked last, whose details are shown under the map.
+    selected: Option<Marker>,
+    /// The room the details took in the last frame, kept free under the map.
+    details_height: f32,
     icons: Vec<egui::TextureHandle>,
     colors: [[u8; 3]; 256],
 }
@@ -337,6 +342,8 @@ impl MapView {
             queue,
             results,
             hidden: HashSet::new(),
+            selected: None,
+            details_height: 96.0,
             icons,
             colors: cubiomes::biome_colors(),
         }
@@ -565,7 +572,15 @@ impl MapView {
         self.receive();
         self.controls(ui);
 
-        let size = egui::vec2(ui.available_width(), (ui.available_height() - 34.0).max(120.0));
+        if self.selected.is_some_and(|marker| self.hidden.contains(&marker.kind)) {
+            self.selected = None;
+        }
+        let below = if self.selected.is_some() {
+            34.0 + self.details_height
+        } else {
+            34.0
+        };
+        let size = egui::vec2(ui.available_width(), (ui.available_height() - below).max(120.0));
         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
         let cursor = if response.dragged() {
             egui::CursorIcon::Grabbing
@@ -662,6 +677,10 @@ impl MapView {
                     egui::Stroke::new(2.0_f32, super::ACCENT),
                 );
             }
+            if self.selected == Some(*marker) {
+                let stroke = egui::Stroke::new(2.0_f32, egui::Color32::WHITE);
+                painter.circle_stroke(at, icon_size * 0.72 + 3.0, stroke);
+            }
             let icon = egui::Rect::from_center_size(at, egui::vec2(icon_size, icon_size));
             painter.image(self.icon(marker.kind).id(), icon, uv, egui::Color32::WHITE);
             if let Some(pointer) = pointer {
@@ -671,7 +690,11 @@ impl MapView {
                 }
             }
         }
+        if response.clicked() {
+            self.selected = hovered.map(|(_, marker)| marker);
+        }
         if let Some((_, marker)) = hovered {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             let at = to_screen(marker.pos.x as f32, marker.pos.z as f32) + egui::vec2(0.0, -icon_size * 0.5 - 6.0);
             let text = format!("{} ({}, {})", marker.kind.name(), marker.pos.x, marker.pos.z);
             let font = egui::TextStyle::Small.resolve(ui.style());
@@ -738,6 +761,78 @@ impl MapView {
                 ui.weak("Zoom in to see structures.");
             }
         });
+        self.details(ui);
+    }
+
+    /// What is known about the clicked marker.
+    fn details(&mut self, ui: &mut egui::Ui) {
+        let Some(marker) = self.selected else { return };
+        let (x, z) = (marker.pos.x, marker.pos.z);
+        let mut close = false;
+        let card = super::card().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.add(egui::Image::new(self.icon(marker.kind)).fit_to_exact_size(egui::vec2(24.0, 24.0)));
+                ui.strong(marker.kind.name());
+                ui.monospace(format!("{x}, {z}"));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    close = ui.small_button("\u{00D7}").on_hover_text("Close details").clicked();
+                    let command = if self.nether {
+                        format!("/execute in minecraft:the_nether run tp @s {x} ~ {z}")
+                    } else {
+                        format!("/execute in minecraft:overworld run tp @s {x} ~ {z}")
+                    };
+                    if ui.small_button("Copy /tp").on_hover_text(&command).clicked() {
+                        ui.ctx().copy_text(command);
+                    }
+                });
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.weak(format!("Chunk {}, {}", x >> 4, z >> 4));
+                ui.weak("\u{00B7}");
+                if self.nether {
+                    ui.weak(format!("Overworld {}, {}", x * 8, z * 8));
+                } else {
+                    ui.weak(format!("Nether {}, {}", x >> 3, z >> 3));
+                }
+                if let (Some(spawn), false) = (self.spawn, self.nether) {
+                    if marker.kind != Kind::Spawn {
+                        let distance = ((x - spawn.x) as f64).hypot((z - spawn.z) as f64);
+                        ui.weak("\u{00B7}");
+                        ui.weak(format!("{distance:.0} blocks from spawn"));
+                    }
+                }
+            });
+            if marker.kind == Kind::Treasure {
+                let loot = bt_roll_loot(bt_loot_table_seed(self.seed, marker.pos, self.mc_version));
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Chest:");
+                    let items = [
+                        ("iron", loot.iron),
+                        ("gold", loot.gold),
+                        ("TNT", loot.tnt),
+                        ("emerald", loot.emerald),
+                        ("diamond", loot.diamond),
+                        ("cooked fish", loot.food),
+                    ];
+                    for (name, count) in items {
+                        if count > 0 {
+                            ui.label(egui::RichText::new(format!("{count} {name}")).color(super::ACCENT));
+                        }
+                    }
+                    ui.weak("+ heart of the sea")
+                        .on_hover_text("Only these items are calculated; the chest also holds other loot.");
+                });
+            }
+        });
+        let height = card.response.rect.height() + ui.spacing().item_spacing.y;
+        if (height - self.details_height).abs() > 0.5 {
+            self.details_height = height;
+            ui.ctx().request_repaint();
+        }
+        if close {
+            self.selected = None;
+        }
     }
 }
 
