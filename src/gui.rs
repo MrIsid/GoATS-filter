@@ -766,8 +766,9 @@ impl App {
     }
 
     fn finish_self_test(&mut self, ctx: &egui::Context, outcome: Result<(), String>) {
-        if let Some(test) = self.self_test.take() {
-            *test.outcome.lock().unwrap() = Some(outcome);
+        // The test stays set, so that closing the window does not save its filter over the user's.
+        if let Some(test) = &self.self_test {
+            test.outcome.lock().unwrap().get_or_insert(outcome);
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
@@ -792,6 +793,9 @@ impl App {
             .as_ref()
             .is_some_and(|map| map.pending.is_none() && !map.biomes.is_empty());
         let Some(test) = &mut self.self_test else { return Ok(()) };
+        if test.outcome.lock().unwrap().is_some() {
+            return Ok(());
+        }
         test.frames += 1;
         if test.since.elapsed() > Duration::from_secs(120) {
             return Err(format!("step {} did not finish in two minutes", test.step));
