@@ -730,7 +730,10 @@ impl App {
             ui.add_enabled(!self.unlimited, egui::DragValue::new(&mut seeds).range(1..=1_000_000));
             f.seed_requirement = seeds as u64;
             toggle(ui, &mut self.unlimited);
-            ui.label("until stopped");
+            let label = egui::Label::new("until stopped").sense(egui::Sense::click());
+            if ui.add(label).clicked() {
+                self.unlimited = !self.unlimited;
+            }
         });
         ui.horizontal(|ui| {
             ui.label("Threads");
