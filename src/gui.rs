@@ -1,13 +1,17 @@
 //! The desktop window: a form for the filters, a start/stop button and the list of found seeds.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+mod icons;
+mod map;
+
 use eframe::egui;
-use goats::cubiomes::{self, mc, Generator, Pos};
+use goats::cubiomes::Pos;
 use goats::filter::{version_number, Filter, SeedInfo};
 use goats::search::{self, Control};
+use map::MapView;
 
 const CODE_KEY: &str = "filter_code";
 const THREADS_KEY: &str = "threads";
@@ -140,277 +144,6 @@ fn form_from_code(code: &str) -> Result<(Filter, i64), String> {
     keep_defaults!(jungle_temple: jt_range, jt_quadrants);
     keep_defaults!(desert_temple: dt_range, dt_quadrants);
     Ok((f, version))
-}
-
-/// Cells along each side of the map.
-const MAP_CELLS: usize = 256;
-
-struct Marker {
-    name: &'static str,
-    color: egui::Color32,
-    pos: Pos,
-}
-
-/// The biome map of one found seed, with the structures the filters recorded.
-struct MapView {
-    seed: i64,
-    mc_version: i32,
-    nether: bool,
-    /// Blocks per map cell: 4 or 16.
-    scale: i32,
-    overworld: Vec<Marker>,
-    netherworld: Vec<Marker>,
-    biomes: Vec<i32>,
-    /// The biomes being generated on another thread, so the window keeps animating meanwhile.
-    pending: Option<mpsc::Receiver<Vec<i32>>>,
-    texture: Option<egui::TextureHandle>,
-}
-
-impl MapView {
-    fn new(ctx: &egui::Context, seed: i64, info: &SeedInfo, filter: &Filter) -> Self {
-        use egui::Color32 as C;
-        let mut overworld = Vec::new();
-        let mut netherworld = Vec::new();
-        let add = |list: &mut Vec<Marker>, name: &'static str, color: C, positions: &[Pos]| {
-            list.extend(positions.iter().map(|&pos| Marker { name, color, pos }));
-        };
-        let spawn = if filter.spawn_point {
-            info.spawn_point
-        } else {
-            let mut generator = Generator::new(filter.mc_version);
-            generator.apply_overworld(seed);
-            generator.spawn()
-        };
-        add(&mut overworld, "Spawn", C::WHITE, &[spawn]);
-        add(
-            &mut overworld,
-            "Treasure",
-            C::from_rgb(255, 215, 0),
-            info.buried_treasures.as_slice(),
-        );
-        add(
-            &mut overworld,
-            "Shipwreck",
-            C::from_rgb(160, 100, 50),
-            info.shipwrecks.as_slice(),
-        );
-        add(
-            &mut overworld,
-            "Portal",
-            C::from_rgb(190, 70, 255),
-            info.ruined_portal.as_slice(),
-        );
-        add(
-            &mut overworld,
-            "Village",
-            C::from_rgb(255, 140, 0),
-            info.villages.as_slice(),
-        );
-        add(
-            &mut overworld,
-            "Jungle temple",
-            C::from_rgb(0, 230, 120),
-            info.jungle_temples.as_slice(),
-        );
-        add(
-            &mut overworld,
-            "Desert temple",
-            C::from_rgb(255, 240, 150),
-            info.desert_temples.as_slice(),
-        );
-        add(
-            &mut overworld,
-            "Magma ravine",
-            C::from_rgb(255, 80, 0),
-            info.magma_ravines.as_slice(),
-        );
-        add(
-            &mut overworld,
-            "Lava pool",
-            C::from_rgb(255, 0, 0),
-            info.lava_pools.as_slice(),
-        );
-        add(
-            &mut netherworld,
-            "Bastion",
-            C::from_rgb(40, 40, 40),
-            info.bastions.as_slice(),
-        );
-        add(
-            &mut netherworld,
-            "Fortress",
-            C::from_rgb(200, 0, 60),
-            info.fortresses.as_slice(),
-        );
-
-        let mut map = MapView {
-            seed,
-            mc_version: filter.mc_version,
-            nether: false,
-            scale: 4,
-            overworld,
-            netherworld,
-            biomes: Vec::new(),
-            pending: None,
-            texture: None,
-        };
-        map.generate(ctx);
-        map
-    }
-
-    /// Block coordinate of the map's west and north edges.
-    fn origin(&self) -> i32 {
-        -(MAP_CELLS as i32 / 2) * self.scale
-    }
-
-    fn generate(&mut self, ctx: &egui::Context) {
-        let (mc_version, nether, seed, scale) = (self.mc_version, self.nether, self.seed, self.scale);
-        let (sender, receiver) = mpsc::channel();
-        let ctx = ctx.clone();
-        std::thread::spawn(move || {
-            let mut generator = Generator::new(mc_version);
-            if nether {
-                generator.apply_nether(seed);
-            } else {
-                generator.apply_overworld(seed);
-            }
-            let corner = -(MAP_CELLS as i32 / 2);
-            let biomes = generator.biomes(scale, corner, corner, MAP_CELLS, MAP_CELLS);
-            let _ = sender.send(biomes.unwrap_or_default());
-            ctx.request_repaint();
-        });
-        self.biomes.clear();
-        self.pending = Some(receiver);
-        self.texture = None;
-    }
-
-    fn image(&self) -> egui::ColorImage {
-        let colors = cubiomes::biome_colors();
-        let mut rgb = vec![0u8; MAP_CELLS * MAP_CELLS * 3];
-        for (pixel, &id) in rgb.chunks_exact_mut(3).zip(&self.biomes) {
-            if let Some(color) = usize::try_from(id).ok().and_then(|id| colors.get(id)) {
-                pixel.copy_from_slice(color);
-            }
-        }
-        egui::ColorImage::from_rgb([MAP_CELLS, MAP_CELLS], &rgb)
-    }
-
-    fn markers(&self) -> &[Marker] {
-        if self.nether {
-            &self.netherworld
-        } else {
-            &self.overworld
-        }
-    }
-
-    fn ui(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            let mut changed = false;
-            if self.mc_version >= mc::MC_1_16_1 {
-                changed |= ui.selectable_value(&mut self.nether, false, "Overworld").changed();
-                changed |= ui.selectable_value(&mut self.nether, true, "Nether").changed();
-                ui.separator();
-            }
-            for (scale, label) in [(4, "1024 blocks"), (16, "4096 blocks")] {
-                changed |= ui.selectable_value(&mut self.scale, scale, label).changed();
-            }
-            if changed {
-                self.generate(ui.ctx());
-            }
-        });
-
-        if let Some(pending) = &self.pending {
-            match pending.try_recv() {
-                Ok(biomes) => {
-                    self.biomes = biomes;
-                    self.pending = None;
-                }
-                Err(mpsc::TryRecvError::Empty) => {
-                    ui.spinner();
-                    return;
-                }
-                Err(mpsc::TryRecvError::Disconnected) => self.pending = None,
-            }
-        }
-        if self.biomes.is_empty() {
-            ui.weak("Cubiomes cannot draw this map.");
-            return;
-        }
-        let texture = match &self.texture {
-            Some(texture) => texture.clone(),
-            None => {
-                let texture = ui
-                    .ctx()
-                    .load_texture("map", self.image(), egui::TextureOptions::NEAREST);
-                self.texture.insert(texture).clone()
-            }
-        };
-
-        let side = ui.available_width().min(ui.available_height() - 90.0).max(128.0);
-        let (rect, response) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::hover());
-        let painter = ui.painter_at(rect);
-        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-        painter.image(texture.id(), rect, uv, egui::Color32::WHITE);
-
-        let blocks = (MAP_CELLS as i32 * self.scale) as f32;
-        let origin = self.origin() as f32;
-        let to_screen =
-            |pos: Pos| rect.min + egui::vec2(pos.x as f32 - origin, pos.z as f32 - origin) * (side / blocks);
-        // The world origin, as a reference point.
-        let center = to_screen(Pos { x: 0, z: 0 });
-        let cross = egui::Stroke::new(1.0_f32, egui::Color32::from_black_alpha(160));
-        painter.line_segment([center - egui::vec2(6.0, 0.0), center + egui::vec2(6.0, 0.0)], cross);
-        painter.line_segment([center - egui::vec2(0.0, 6.0), center + egui::vec2(0.0, 6.0)], cross);
-        for marker in self.markers() {
-            let at = to_screen(marker.pos);
-            painter.circle(at, 5.0, marker.color, egui::Stroke::new(1.5_f32, egui::Color32::BLACK));
-        }
-
-        let mut status = String::new();
-        if let Some(pointer) = response.hover_pos() {
-            let offset = (pointer - rect.min) * (blocks / side);
-            let nearest = self
-                .markers()
-                .iter()
-                .map(|m| (to_screen(m.pos).distance(pointer), m))
-                .filter(|(distance, m)| *distance < 8.0 && rect.contains(to_screen(m.pos)))
-                .min_by(|a, b| a.0.total_cmp(&b.0));
-            // Over a marker, describe the structure's own position rather than the pointer's.
-            let (x, z) = match nearest {
-                Some((_, marker)) => (marker.pos.x, marker.pos.z),
-                None => ((origin + offset.x).floor() as i32, (origin + offset.y).floor() as i32),
-            };
-            let cell = |v: i32| ((v - self.origin()).div_euclid(self.scale)).clamp(0, MAP_CELLS as i32 - 1) as usize;
-            let id = self.biomes[cell(z) * MAP_CELLS + cell(x)];
-            let biome = cubiomes::biome_name(self.mc_version, id).unwrap_or("unknown");
-            status = match nearest {
-                Some((_, marker)) => format!("{} at ({x}, {z})   {biome}", marker.name),
-                None => format!("x {x}, z {z}   {biome}"),
-            };
-        }
-        ui.monospace(status);
-
-        ui.horizontal_wrapped(|ui| {
-            let mut seen: Vec<&str> = Vec::new();
-            for marker in self.markers() {
-                if seen.contains(&marker.name) {
-                    continue;
-                }
-                seen.push(marker.name);
-                let (dot, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
-                ui.painter().circle(
-                    dot.center(),
-                    5.0,
-                    marker.color,
-                    egui::Stroke::new(1.5_f32, egui::Color32::BLACK),
-                );
-                ui.label(marker.name);
-            }
-            if self.markers().is_empty() {
-                ui.weak("The filters recorded no structures in this dimension.");
-            }
-        });
-    }
 }
 
 /// Everything the filters recorded about a found seed, as text.
@@ -788,10 +521,7 @@ impl App {
             .run
             .as_ref()
             .map_or(0, |run| run.shared.results.lock().unwrap().len());
-        let map_ready = self
-            .map
-            .as_ref()
-            .is_some_and(|map| map.pending.is_none() && !map.biomes.is_empty());
+        let map_ready = self.map.as_ref().is_some_and(MapView::ready);
         let Some(test) = &mut self.self_test else { return Ok(()) };
         if test.outcome.lock().unwrap().is_some() {
             return Ok(());
@@ -1315,7 +1045,7 @@ impl eframe::App for App {
         let max_width = (ctx.available_rect().width() - 260.0).max(160.0);
         egui::SidePanel::right("map")
             .resizable(true)
-            .default_width(460.0)
+            .default_width(600.0)
             .max_width(max_width)
             .show_animated(ctx, self.map_open, |ui| {
                 let Some(map) = &mut self.map else { return };

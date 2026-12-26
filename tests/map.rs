@@ -31,3 +31,46 @@ fn map_cells_match_single_lookups() {
         }
     }
 }
+
+/// The structure list of an area must agree with asking Cubiomes region by region.
+#[test]
+fn area_structures_match_single_lookups() {
+    use goats::cubiomes::{structure, structure_pos};
+    let seed = 2712756397743866543;
+    for version in [mc::MC_1_21, mc::MC_1_16] {
+        let mut generator = Generator::new(version);
+        generator.apply_overworld(seed);
+        let (from, to) = (-2048, 2048);
+        let types = [structure::VILLAGE, structure::TREASURE];
+        let list = generator.structures(from, from, to, to, &types);
+        for (kind, region_chunks) in [(structure::VILLAGE, 32), (structure::TREASURE, 1)] {
+            let size = region_chunks * 16;
+            let mut expected = Vec::new();
+            for rz in from.div_euclid(size)..=(to - 1).div_euclid(size) {
+                for rx in from.div_euclid(size)..=(to - 1).div_euclid(size) {
+                    let Some(pos) = structure_pos(kind, version, seed, rx, rz) else {
+                        continue;
+                    };
+                    let inside = (from..to).contains(&pos.x) && (from..to).contains(&pos.z);
+                    if inside && generator.viable_structure_pos(kind, pos) != 0 {
+                        expected.push((pos.x, pos.z));
+                    }
+                }
+            }
+            let mut got: Vec<_> = list.iter().filter(|s| s.kind == kind).map(|s| (s.x, s.z)).collect();
+            got.sort();
+            expected.sort();
+            assert!(!expected.is_empty(), "version {version}, structure {kind}");
+            assert_eq!(got, expected, "version {version}, structure {kind}");
+        }
+    }
+    // In the nether of 1.18+, a fortress and a bastion never share a place.
+    let mut generator = Generator::new(mc::MC_1_21);
+    generator.apply_nether(seed);
+    let list = generator.structures(-4096, -4096, 4096, 4096, &[structure::FORTRESS, structure::BASTION]);
+    let places = |kind| list.iter().filter(move |s| s.kind == kind).map(|s| (s.x, s.z));
+    assert!(places(structure::FORTRESS).count() > 0 && places(structure::BASTION).count() > 0);
+    for fortress in places(structure::FORTRESS) {
+        assert!(places(structure::BASTION).all(|bastion| bastion != fortress));
+    }
+}

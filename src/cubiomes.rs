@@ -29,12 +29,22 @@ pub mod mc {
 pub mod structure {
     pub const DESERT_PYRAMID: i32 = 1;
     pub const JUNGLE_PYRAMID: i32 = 2;
+    pub const SWAMP_HUT: i32 = 3;
+    pub const IGLOO: i32 = 4;
     pub const VILLAGE: i32 = 5;
+    pub const OCEAN_RUIN: i32 = 6;
     pub const SHIPWRECK: i32 = 7;
+    pub const MONUMENT: i32 = 8;
+    pub const MANSION: i32 = 9;
+    pub const OUTPOST: i32 = 10;
     pub const RUINED_PORTAL: i32 = 11;
+    pub const RUINED_PORTAL_N: i32 = 12;
+    pub const ANCIENT_CITY: i32 = 13;
     pub const TREASURE: i32 = 14;
     pub const FORTRESS: i32 = 18;
     pub const BASTION: i32 = 19;
+    pub const TRAIL_RUINS: i32 = 23;
+    pub const TRIAL_CHAMBERS: i32 = 24;
 }
 
 pub mod biome {
@@ -49,8 +59,8 @@ pub mod biome {
     pub const DEEP_LUKEWARM_OCEAN: i32 = 48;
 }
 
-const DIM_NETHER: c_int = -1;
-const DIM_OVERWORLD: c_int = 0;
+pub const DIM_NETHER: c_int = -1;
+pub const DIM_OVERWORLD: c_int = 0;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -112,6 +122,18 @@ extern "C" {
         sz: c_int,
         y: c_int,
     ) -> c_int;
+    fn goats_structure_dim(structure: c_int, mc: c_int) -> c_int;
+    fn goats_structures(
+        g: *mut RawGenerator,
+        x0: c_int,
+        z0: c_int,
+        x1: c_int,
+        z1: c_int,
+        types: *const c_int,
+        ntypes: c_int,
+        out: *mut Structure,
+        max: c_int,
+    ) -> c_int;
     fn initBiomeColors(colors: *mut [u8; 3]);
     fn biome2str(mc: c_int, id: c_int) -> *const std::ffi::c_char;
 }
@@ -165,6 +187,27 @@ impl Generator {
         (failed == 0).then_some(out)
     }
 
+    /// The structures of the given types that generate in the block rectangle from (x0, z0) up to,
+    /// not including, (x1, z1), in the dimension the generator was seeded for.
+    pub fn structures(&mut self, x0: i32, z0: i32, x1: i32, z1: i32, types: &[i32]) -> Vec<Structure> {
+        let mut out = vec![Structure::default(); 4096];
+        let count = unsafe {
+            goats_structures(
+                self.raw.as_ptr(),
+                x0,
+                z0,
+                x1,
+                z1,
+                types.as_ptr(),
+                types.len() as c_int,
+                out.as_mut_ptr(),
+                out.len() as c_int,
+            )
+        };
+        out.truncate(count as usize);
+        out
+    }
+
     pub fn viable_structure_pos(&mut self, structure: i32, pos: Pos) -> i32 {
         unsafe { isViableStructurePos(structure, self.raw.as_ptr(), pos.x, pos.z, 0) }
     }
@@ -182,6 +225,21 @@ impl Drop for Generator {
     fn drop(&mut self) {
         unsafe { goats_gen_free(self.raw.as_ptr()) }
     }
+}
+
+/// A structure's type and block position.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Structure {
+    pub kind: i32,
+    pub x: i32,
+    pub z: i32,
+}
+
+/// The dimension a structure type generates in, or None when the version does not have it.
+pub fn structure_dim(structure: i32, mc_version: i32) -> Option<i32> {
+    let dim = unsafe { goats_structure_dim(structure, mc_version) };
+    (dim != 99).then_some(dim)
 }
 
 pub fn structure_pos(structure: i32, mc_version: i32, seed: i64, reg_x: i32, reg_z: i32) -> Option<Pos> {
