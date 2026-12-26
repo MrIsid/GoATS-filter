@@ -660,7 +660,8 @@ impl Tab {
     }
 
     fn dirty(&self) -> bool {
-        self.saved != Some(self.fingerprint())
+        // A form that is not a filter yet has no code to compare, so it counts as changed.
+        self.code().is_err() || self.saved != Some(self.fingerprint())
     }
 
     fn title(&self) -> String {
@@ -1167,15 +1168,32 @@ fn fingerprint(saved: &Saved) -> u64 {
 
 /// Writes a file through a temporary one, so that a failure leaves the old contents in place.
 fn write_file(path: &Path, text: &str) -> Result<(), String> {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".tmp");
-    let temporary = path.with_file_name(name);
-    std::fs::write(&temporary, text)
-        .and_then(|()| std::fs::rename(&temporary, path))
-        .map_err(|e| {
-            let _ = std::fs::remove_file(&temporary);
-            format!("Cannot write {}: {e}.", path.display())
-        })
+    use std::io::Write;
+    let failed = |e: std::io::Error| format!("Cannot write {}: {e}.", path.display());
+    let name = path.file_name().unwrap_or_default();
+    // A name of its own, and only ever a new file: nothing that already exists is touched.
+    let mut number = std::process::id();
+    let (temporary, mut file) = loop {
+        let mut temporary = std::ffi::OsString::from(".");
+        temporary.push(name);
+        temporary.push(format!(".{number}.tmp"));
+        let temporary = path.with_file_name(temporary);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)
+        {
+            Ok(file) => break (temporary, file),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => number = number.wrapping_add(1),
+            Err(e) => return Err(failed(e)),
+        }
+    };
+    let written = file.write_all(text.as_bytes()).and_then(|()| file.sync_all());
+    drop(file);
+    written.and_then(|()| std::fs::rename(&temporary, path)).map_err(|e| {
+        let _ = std::fs::remove_file(&temporary);
+        failed(e)
+    })
 }
 
 /// The collections as menu entries. Returns the one picked, which may be a new one.
