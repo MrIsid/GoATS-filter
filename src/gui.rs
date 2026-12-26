@@ -609,7 +609,8 @@ impl App {
                 self.start(&ctx);
             }
             if let Some(run) = &mut self.run {
-                if !running && run.elapsed.is_none() {
+                // Read the flag again: a search started by the button above is not finished.
+                if run.shared.finished.load(Ordering::Relaxed) && run.elapsed.is_none() {
                     run.elapsed = Some(run.started.elapsed());
                 }
                 let elapsed = run.elapsed.unwrap_or_else(|| run.started.elapsed()).as_secs_f64();
