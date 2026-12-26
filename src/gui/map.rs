@@ -513,6 +513,8 @@ impl MapView {
                 ui.selectable_value(&mut self.nether, false, "Overworld");
                 ui.selectable_value(&mut self.nether, true, "Nether");
                 if self.nether != before {
+                    // The marker belongs to the map that was left.
+                    self.selected = None;
                     // The same place in the other dimension.
                     self.center = if self.nether {
                         self.center / 8.0
@@ -592,7 +594,8 @@ impl MapView {
         if response.dragged() {
             self.center -= response.drag_delta() * self.blocks_per_point;
         }
-        let pointer = response.hover_pos();
+        // A touch has no hover; its tap still has a position.
+        let pointer = response.hover_pos().or_else(|| response.interact_pointer_pos());
         if let Some(pointer) = pointer {
             let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
             let factor = pinch * (scroll * 0.006).exp();
@@ -777,11 +780,7 @@ impl MapView {
                 ui.monospace(format!("{x}, {z}"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     close = ui.small_button("\u{00D7}").on_hover_text("Close details").clicked();
-                    let command = if self.nether {
-                        format!("/execute in minecraft:the_nether run tp @s {x} ~ {z}")
-                    } else {
-                        format!("/execute in minecraft:overworld run tp @s {x} ~ {z}")
-                    };
+                    let command = tp_command(self.mc_version, self.nether, x, z);
                     if ui.small_button("Copy /tp").on_hover_text(&command).clicked() {
                         ui.ctx().copy_text(command);
                     }
@@ -843,5 +842,17 @@ impl Drop for MapView {
         self.queue.closed.store(true, Ordering::Relaxed);
         drop(jobs);
         self.queue.wake.notify_all();
+    }
+}
+
+/// The command that takes the player to a place on the map.
+fn tp_command(mc_version: i32, nether: bool, x: i32, z: i32) -> String {
+    // "execute in" came with 1.13; before it a command cannot change dimension.
+    if mc_version < cubiomes::mc::MC_1_13 {
+        format!("/tp @p {x} ~ {z}")
+    } else if nether {
+        format!("/execute in minecraft:the_nether run tp @s {x} ~ {z}")
+    } else {
+        format!("/execute in minecraft:overworld run tp @s {x} ~ {z}")
     }
 }
