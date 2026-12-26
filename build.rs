@@ -41,5 +41,7 @@ fn main() {
             .file("native/oracle.c");
     }
     build.compile("goats_native");
-    println!("cargo:rustc-link-lib=m");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        println!("cargo:rustc-link-lib=m");
+    }
 }
