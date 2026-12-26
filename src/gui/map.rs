@@ -474,7 +474,7 @@ impl MapView {
                         continue;
                     }
                     // The filters' own marker is drawn instead.
-                    let near = |a: Pos, b: Pos| (a.x - b.x).abs() <= 24 && (a.z - b.z).abs() <= 24;
+                    let near = |a: Pos, b: Pos| (a.x - b.x).abs() < 16 && (a.z - b.z).abs() < 16;
                     if found.iter().any(|f| f.kind == marker.kind && near(f.pos, marker.pos)) {
                         continue;
                     }
