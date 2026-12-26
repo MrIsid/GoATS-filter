@@ -97,7 +97,7 @@ pub struct App {
     /// True after the first click on Delete, which a second click confirms.
     confirm_delete: bool,
     /// The answer of the system file dialog that is open, once it has one.
-    dialog: Option<std::sync::mpsc::Receiver<Option<PathBuf>>>,
+    dialog: Option<std::sync::mpsc::Receiver<Result<Option<PathBuf>, String>>>,
     ctx: egui::Context,
     pending: Option<Pending>,
     /// The tab with unsaved changes that the user asked to close.
@@ -643,7 +643,14 @@ impl Tab {
         self.run = run;
         if let Some(map) = &saved.map {
             // A seed of the search gets its marks back; one typed by hand is drawn for the form's version.
-            self.inspect(ctx, map.seed, None);
+            let searched = self.run.as_ref().and_then(|run| {
+                let results = run.shared.results.lock().unwrap();
+                results
+                    .iter()
+                    .any(|found| found.seed == map.seed)
+                    .then_some(run.filter.mc_version)
+            });
+            self.inspect(ctx, map.seed, searched);
             if let Some(view) = &mut self.map {
                 view.restore(map);
             }
@@ -1291,13 +1298,18 @@ impl Tab {
     /// Shows the map of any seed. A seed of the search keeps the marks of what was found in it;
     /// another one is drawn for the given version, or the version of the form.
     fn inspect(&mut self, ctx: &egui::Context, seed: i64, mc_version: Option<i32>) {
-        let found = self.run.as_ref().and_then(|run| {
-            let results = run.shared.results.lock().unwrap();
-            let found = results.iter().find(|found| found.seed == seed)?;
-            Some(MapView::new(ctx, seed, &found.info, &run.filter))
-        });
         let version = usize::try_from(self.version).ok();
         let mc_version = mc_version.or_else(|| goats::filter::SUPPORTED_VERSIONS.get(version?).copied());
+        // The marks of the search belong to the version that was searched.
+        let found = self
+            .run
+            .as_ref()
+            .filter(|run| Some(run.filter.mc_version) == mc_version)
+            .and_then(|run| {
+                let results = run.shared.results.lock().unwrap();
+                let found = results.iter().find(|found| found.seed == seed)?;
+                Some(MapView::new(ctx, seed, &found.info, &run.filter))
+            });
         let map = found.or_else(|| {
             let mut filter = default_filter();
             (filter.mc_version, filter.spawn_point) = (mc_version?, false);
@@ -1559,8 +1571,19 @@ impl App {
         let (sender, receiver) = std::sync::mpsc::channel();
         let ctx = self.ctx.clone();
         std::thread::spawn(move || {
+            let asked = Instant::now();
             let path = if save { dialog.save_file() } else { dialog.pick_file() };
-            let _ = sender.send(path);
+            // Without a dialog program Linux answers "nothing chosen" at once; nobody cancels that fast.
+            let missing = cfg!(target_os = "linux") && path.is_none() && asked.elapsed() < Duration::from_millis(250);
+            let _ = sender.send(if missing {
+                Err(
+                    "This system has no file dialog. Install zenity or an XDG desktop portal (xdg-desktop-portal) \
+                     and try again."
+                        .to_owned(),
+                )
+            } else {
+                Ok(path)
+            });
             ctx.request_repaint();
         });
         self.dialog = Some(receiver);
@@ -2212,10 +2235,14 @@ impl eframe::App for App {
             Some(answer) => {
                 self.dialog = None;
                 let pending = self.pending.take();
-                if let (Ok(Some(path)), Some(pending)) = (answer, pending) {
-                    if let Err(error) = self.picked(ctx, pending, path) {
-                        self.notice = Some(error);
+                match (answer, pending) {
+                    (Ok(Ok(Some(path))), Some(pending)) => {
+                        if let Err(error) = self.picked(ctx, pending, path) {
+                            self.notice = Some(error);
+                        }
                     }
+                    (Ok(Err(error)), _) => self.notice = Some(error),
+                    _ => {}
                 }
             }
             None => {}
