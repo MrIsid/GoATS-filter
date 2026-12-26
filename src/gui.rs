@@ -593,7 +593,7 @@ impl Tab {
                 .collect(),
         });
         Saved {
-            code: self.code().unwrap_or_default(),
+            code: self.saved_code(),
             run,
             map: self.map.as_ref().filter(|_| self.map_open).map(MapView::state),
         }
@@ -644,20 +644,19 @@ impl Tab {
         Ok(())
     }
 
+    /// The form as a filter code. A form that is not a valid filter yet (a group with nothing
+    /// selected) cannot be written, so the searched filter or the default stands in for it.
+    fn saved_code(&self) -> String {
+        self.code()
+            .ok()
+            .or_else(|| self.run.as_ref().map(|run| run.code.clone()))
+            .or_else(|| default_filter().to_code(self.version).ok())
+            .unwrap_or_default()
+    }
+
     /// Changes whenever something that a file holds changes, apart from where the map looks.
     fn fingerprint(&self) -> u64 {
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        self.code().hash(&mut hasher);
-        if let Some(run) = &self.run {
-            run.code.hash(&mut hasher);
-            run.shared.results.lock().unwrap().len().hash(&mut hasher);
-        }
-        self.map
-            .as_ref()
-            .filter(|_| self.map_open)
-            .map(|map| map.seed)
-            .hash(&mut hasher);
-        hasher.finish()
+        fingerprint(&self.snapshot())
     }
 
     fn dirty(&self) -> bool {
@@ -1152,6 +1151,33 @@ impl Tab {
     }
 }
 
+/// Tells one saved state of a workspace from another, apart from where the map looks.
+fn fingerprint(saved: &Saved) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    saved.code.hash(&mut hasher);
+    if let Some(run) = &saved.run {
+        run.code.hash(&mut hasher);
+        for found in &run.seeds {
+            found.seed.hash(&mut hasher);
+        }
+    }
+    saved.map.as_ref().map(|map| map.seed).hash(&mut hasher);
+    hasher.finish()
+}
+
+/// Writes a file through a temporary one, so that a failure leaves the old contents in place.
+fn write_file(path: &Path, text: &str) -> Result<(), String> {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".tmp");
+    let temporary = path.with_file_name(name);
+    std::fs::write(&temporary, text)
+        .and_then(|()| std::fs::rename(&temporary, path))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&temporary);
+            format!("Cannot write {}: {e}.", path.display())
+        })
+}
+
 /// The collections as menu entries. Returns the one picked, which may be a new one.
 fn pick_collection(ui: &mut egui::Ui, collections: &mut Vec<Collection>) -> Option<usize> {
     let mut picked = None;
@@ -1357,10 +1383,22 @@ impl App {
 
     /// Writes the workspace of a tab to a file, which becomes the tab's file.
     fn write(&mut self, index: usize, path: &Path) -> Result<(), String> {
+        let others = self.tabs.iter().enumerate().filter(|(other, _)| *other != index);
+        if others.into_iter().any(|(_, tab)| tab.path.as_deref() == Some(path)) {
+            return Err(format!(
+                "{} is open in another tab. Close that tab or choose another name.",
+                path.display()
+            ));
+        }
         let tab = &mut self.tabs[index];
-        std::fs::write(path, tab.snapshot().to_json()).map_err(|e| format!("Cannot write {}: {e}.", path.display()))?;
+        if let Err(error) = tab.code() {
+            return Err(format!("The filters cannot be saved yet. {error}"));
+        }
+        // The fingerprint is of what was written, so seeds found meanwhile still count as unsaved.
+        let saved = tab.snapshot();
+        write_file(path, &saved.to_json())?;
         tab.path = Some(path.to_path_buf());
-        tab.saved = Some(tab.fingerprint());
+        tab.saved = Some(fingerprint(&saved));
         Ok(())
     }
 
@@ -1458,9 +1496,7 @@ impl App {
     /// Carries out what the file dialog was opened for, once a file is chosen.
     fn picked(&mut self, ctx: &egui::Context, pending: Pending, mut path: PathBuf) -> Result<(), String> {
         let csv = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv"));
-        let write = |path: &Path, text: String| {
-            std::fs::write(path, text).map_err(|e| format!("Cannot write {}: {e}.", path.display()))
-        };
+        let write = |path: &Path, text: String| write_file(path, &text);
         match pending {
             Pending::Open => self.open(ctx, &path),
             Pending::Save { tab, then_close } => {
@@ -1469,6 +1505,13 @@ impl App {
                 };
                 if path.extension().is_none() {
                     path.set_extension(EXTENSION);
+                    // The dialog asked about replacing the name as typed, not this one.
+                    if path.exists() && self.tabs[index].path.as_deref() != Some(path.as_path()) {
+                        return Err(format!(
+                            "{} already exists. Pick it in the list to replace it.",
+                            path.display()
+                        ));
+                    }
                 }
                 self.write(index, &path)?;
                 if then_close {
