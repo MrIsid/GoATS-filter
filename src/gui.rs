@@ -146,7 +146,7 @@ fn describe(info: &SeedInfo, filter: &Filter) -> String {
 
 fn number(ui: &mut egui::Ui, label: &str, value: &mut i32, range: std::ops::RangeInclusive<i32>) {
     ui.horizontal(|ui| {
-        ui.add(egui::DragValue::new(value).range(range));
+        ui.add(egui::DragValue::new(value).range(range).clamp_existing_to_range(false));
         ui.label(label);
     });
 }
@@ -188,7 +188,32 @@ fn loot(ui: &mut egui::Ui, items: &mut [(&str, &mut i32, i32)]) {
 }
 
 /// A filter's checkbox; its settings are shown below it while it is switched on.
-fn section(ui: &mut egui::Ui, title: &str, hint: &str, enabled: &mut bool, body: impl FnOnce(&mut egui::Ui)) {
+/// The first minor version that has the structure a filter looks for.
+fn first_version(title: &str) -> i64 {
+    match title {
+        "Bastion" | "Ruined portal" => 16,
+        "Buried treasure" | "Shipwreck" | "Magma ravine" => 13,
+        "Zero cycle tower" => 9,
+        _ => FIRST_VERSION,
+    }
+}
+
+/// A filter's checkbox and, when it is on, its settings. Filters the version cannot have are switched off.
+fn section(
+    ui: &mut egui::Ui,
+    version: i64,
+    title: &str,
+    hint: &str,
+    enabled: &mut bool,
+    body: impl FnOnce(&mut egui::Ui),
+) {
+    let first = first_version(title);
+    if version < first {
+        *enabled = false;
+        ui.add_enabled(false, egui::Checkbox::new(enabled, title))
+            .on_disabled_hover_text(format!("Needs Minecraft 1.{first} or later."));
+        return;
+    }
     ui.checkbox(enabled, egui::RichText::new(title).strong())
         .on_hover_text(hint);
     if *enabled {
@@ -233,7 +258,6 @@ impl App {
 
     fn code(&self) -> Result<String, String> {
         let mut filter = self.filter.clone();
-        filter.output_seed_info = false;
         if self.unlimited {
             filter.seed_requirement = u64::MAX - 1;
         }
@@ -320,6 +344,7 @@ impl App {
         ui.heading("Overworld");
         section(
             ui,
+            v,
             "Buried treasure",
             "One or more buried treasures near the origin. 1.13+",
             &mut f.buried_treasure,
@@ -351,6 +376,7 @@ impl App {
         );
         section(
             ui,
+            v,
             "Shipwreck",
             "A shipwreck in an ocean near the origin. 1.13+",
             &mut f.shipwreck,
@@ -380,6 +406,7 @@ impl App {
         );
         section(
             ui,
+            v,
             "Ruined portal",
             "An above-ground ruined portal near the origin. 1.16+",
             &mut f.ruined_portal,
@@ -401,7 +428,7 @@ impl App {
                 l.light = light as i32;
             },
         );
-        section(ui, "Village", "A village near the origin.", &mut f.village, |ui| {
+        section(ui, v, "Village", "A village near the origin.", &mut f.village, |ui| {
             number(ui, "chunks from the origin at most", &mut f.village_range, dist.clone());
             flags(
                 ui,
@@ -413,6 +440,7 @@ impl App {
         });
         section(
             ui,
+            v,
             "Desert temple",
             "A desert temple near the origin.",
             &mut f.desert_temple,
@@ -435,6 +463,7 @@ impl App {
         );
         section(
             ui,
+            v,
             "Jungle temple",
             "A jungle temple near the origin.",
             &mut f.jungle_temple,
@@ -445,6 +474,7 @@ impl App {
         );
         section(
             ui,
+            v,
             "Lava pool",
             "Potential surface lava pools near the origin. Reliable on 1.16 and 1.17 only.",
             &mut f.lava_pool,
@@ -455,6 +485,7 @@ impl App {
         );
         section(
             ui,
+            v,
             "Magma ravine",
             "A wide ocean ravine with magma near the origin. 1.13+, about 95% accurate.",
             &mut f.magma_ravine,
@@ -465,6 +496,7 @@ impl App {
         );
         section(
             ui,
+            v,
             "Spawn point",
             "World spawn near the origin. Slow.",
             &mut f.spawn_point,
@@ -478,6 +510,7 @@ impl App {
         );
         section(
             ui,
+            v,
             "Stronghold",
             "A stronghold close to the origin, or to the (150, 150) nether blind coordinates.",
             &mut f.stronghold,
@@ -495,6 +528,7 @@ impl App {
         ui.heading("Nether");
         section(
             ui,
+            v,
             "Bastion",
             "A bastion near the origin. 1.16+",
             &mut f.bastion,
@@ -509,16 +543,24 @@ impl App {
                 quadrants(ui, &mut f.bast_quadrants);
             },
         );
-        section(ui, "Fortress", "A fortress near the origin.", &mut f.fortress, |ui| {
-            number(ui, "chunks from the origin at most", &mut f.fort_range, dist.clone());
-            ui.checkbox(&mut f.double_spawner, "Two blaze spawners next to each other");
-            quadrants(ui, &mut f.fort_quadrants);
-        });
+        section(
+            ui,
+            v,
+            "Fortress",
+            "A fortress near the origin.",
+            &mut f.fortress,
+            |ui| {
+                number(ui, "chunks from the origin at most", &mut f.fort_range, dist.clone());
+                ui.checkbox(&mut f.double_spawner, "Two blaze spawners next to each other");
+                quadrants(ui, &mut f.fort_quadrants);
+            },
+        );
 
         ui.separator();
         ui.heading("End");
         section(
             ui,
+            v,
             "End cage",
             "Limits the height of the obsidian cage at the End spawn.",
             &mut f.end_cage,
@@ -528,6 +570,7 @@ impl App {
         );
         section(
             ui,
+            v,
             "Zero cycle tower",
             "Dragon direction and tower for a zero cycle. 1.9+",
             &mut f.end_towers,
