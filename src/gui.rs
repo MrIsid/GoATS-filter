@@ -1149,7 +1149,7 @@ impl eframe::App for App {
             // Leave room for the search controls and the seed list, also with large text.
             .max_width((ctx.available_rect().width() - 260.0).max(160.0))
             .show(ctx, |ui| {
-                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
                     ui.add_enabled_ui(!running, |ui| self.filters_ui(ui));
                     ui.separator();
                     ui.weak(
