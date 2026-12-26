@@ -9,7 +9,7 @@ publish = false
 [features]
 default = ["gui"]
 # The desktop window. Without it the program is command line only.
-gui = ["dep:eframe"]
+gui = ["dep:eframe", "dep:png"]
 # Builds the original C filters next to the Rust port so tests can compare them.
 c-oracle = []
 
@@ -23,3 +23,5 @@ codegen-units = 1
 
 [dependencies]
 eframe = { version = "0.31", default-features = false, features = ["glow", "x11", "wayland", "default_fonts", "persistence"], optional = true }
+# Saves the screenshots of the window self test.
+png = { version = "0.18", optional = true }

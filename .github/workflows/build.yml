@@ -24,6 +24,10 @@ jobs:
           - os: macos-latest
             name: macos-arm64
             file: goats-macos-arm64.tar.gz
+          # GitHub is often out of Apple-silicon machines; the Intel ones are a second chance to test on macOS.
+          - os: macos-15-intel
+            name: macos-x86_64
+            file: goats-macos-x86_64.tar.gz
     runs-on: ${{ matrix.os }}
     env:
       # Links the C runtime into the Windows executable so it runs without extra DLLs.
@@ -40,6 +44,30 @@ jobs:
         run: cargo test --release --features c-oracle
       - name: Build
         run: cargo build --release
+      # The window self test: starts the window, searches, opens a map and saves a screenshot of each stage.
+      - name: Window self test (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri
+          xvfb-run -a -s "-screen 0 1600x1000x24" target/release/goats --ui-self-test screenshots
+      - name: Window self test (macOS)
+        if: runner.os == 'macOS'
+        run: target/release/goats --ui-self-test screenshots
+      # The Windows machines have no graphics card, so Mesa draws OpenGL in software.
+      - name: Window self test (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          curl -sSL -o mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/24.3.4/mesa3d-24.3.4-release-msvc.7z
+          7z x mesa.7z -omesa > /dev/null
+          cp mesa/x64/opengl32.dll mesa/x64/libgallium_wgl.dll mesa/x64/libglapi.dll target/release/ 2>/dev/null || cp mesa/x64/opengl32.dll mesa/x64/libgallium_wgl.dll target/release/
+          GALLIUM_DRIVER=llvmpipe target/release/goats.exe --ui-self-test screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.name }}
+          path: screenshots
+          if-no-files-found: warn
       # Uploaded files lose their executable permission, so Linux and macOS get an archive that keeps it.
       - name: Pack
         if: runner.os != 'Windows'

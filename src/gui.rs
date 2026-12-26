@@ -49,6 +49,30 @@ pub struct App {
     map: Option<MapView>,
     /// False while the map panel slides shut.
     map_open: bool,
+    self_test: Option<SelfTest>,
+}
+
+/// Drives the window by itself and saves screenshots, to check it on systems nobody sits at.
+struct SelfTest {
+    dir: std::path::PathBuf,
+    step: usize,
+    /// Frames spent in this step.
+    frames: usize,
+    since: Instant,
+    outcome: Arc<Mutex<Option<Result<(), String>>>>,
+}
+
+fn save_png(path: &std::path::Path, image: &egui::ColorImage) -> Result<(), String> {
+    let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut encoder = png::Encoder::new(
+        std::io::BufWriter::new(file),
+        image.width() as u32,
+        image.height() as u32,
+    );
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+    writer.write_image_data(image.as_raw()).map_err(|e| e.to_string())
 }
 
 /// The form's starting values: the defaults of config.py, with every filter switched off.
@@ -474,7 +498,11 @@ fn apply_theme(ctx: &egui::Context) {
         widget.expansion = 0.0;
     }
     v.widgets.noninteractive.fg_stroke.color = Color32::from_rgb(170, 177, 192);
-    ctx.set_style(style);
+    // Text is read, not selected; seeds have Copy buttons.
+    style.interaction.selectable_labels = false;
+    // Always dark: without this the window follows the system and turns white on a light desktop.
+    ctx.set_theme(egui::Theme::Dark);
+    ctx.all_styles_mut(|s| *s = style.clone());
 }
 
 fn card() -> egui::Frame {
@@ -658,6 +686,7 @@ impl App {
             run: None,
             map: None,
             map_open: false,
+            self_test: None,
         };
         if let Some(storage) = cc.storage {
             if let Some(code) = storage.get_string(CODE_KEY) {
@@ -734,6 +763,91 @@ impl App {
             shared.finished.store(true, Ordering::Relaxed);
             ctx.request_repaint();
         });
+    }
+
+    fn finish_self_test(&mut self, ctx: &egui::Context, outcome: Result<(), String>) {
+        if let Some(test) = self.self_test.take() {
+            *test.outcome.lock().unwrap() = Some(outcome);
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+
+    /// One frame of the self test: start, search, map, each ending with a screenshot.
+    fn self_test_step(&mut self, ctx: &egui::Context) -> Result<(), String> {
+        const NAMES: [&str; 3] = ["1-start", "2-results", "3-map"];
+        ctx.request_repaint();
+        let shot = ctx.input(|i| {
+            i.events.iter().find_map(|event| match event {
+                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                _ => None,
+            })
+        });
+        let running = self.running();
+        let found = self
+            .run
+            .as_ref()
+            .map_or(0, |run| run.shared.results.lock().unwrap().len());
+        let map_ready = self
+            .map
+            .as_ref()
+            .is_some_and(|map| map.pending.is_none() && !map.biomes.is_empty());
+        let Some(test) = &mut self.self_test else { return Ok(()) };
+        test.frames += 1;
+        if test.since.elapsed() > Duration::from_secs(120) {
+            return Err(format!("step {} did not finish in two minutes", test.step));
+        }
+        // Even steps wait for the window to settle and ask for a screenshot; odd steps save it and act.
+        if test.step % 2 == 0 {
+            let settled = match test.step {
+                2 => !running && found > 0,
+                4 => map_ready,
+                _ => true,
+            };
+            if settled && test.frames > 40 {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+                test.step += 1;
+            }
+            return Ok(());
+        }
+        let Some(image) = shot else { return Ok(()) };
+        save_png(&test.dir.join(format!("{}.png", NAMES[test.step / 2])), &image)?;
+        // The title bar and the bottom of the filter panel must be dark on every system.
+        for (x, y) in [(image.width() / 2, 4), (4, image.height() - 4)] {
+            let pixel = image[(x, y)];
+            if u32::from(pixel.r()) + u32::from(pixel.g()) + u32::from(pixel.b()) > 200 {
+                return Err(format!("pixel ({x}, {y}) is {pixel:?}: the window is not dark"));
+            }
+        }
+        test.step += 1;
+        test.frames = 0;
+        test.since = Instant::now();
+        match test.step {
+            2 => {
+                self.filter = default_filter();
+                self.filter.buried_treasure = true;
+                self.filter.bt_loot.iron = 25;
+                self.filter.seed_requirement = 5;
+                self.version = LAST_VERSION;
+                self.unlimited = false;
+                self.start(ctx);
+                if !self.message.is_empty() {
+                    return Err(self.message.clone());
+                }
+            }
+            4 => {
+                if found != 5 {
+                    return Err(format!("the search found {found} seeds instead of 5"));
+                }
+                let Some(run) = &self.run else {
+                    return Err("no search".into());
+                };
+                let results = run.shared.results.lock().unwrap();
+                self.map = Some(MapView::new(ctx, results[0].seed, &results[0].info, &run.filter));
+                self.map_open = true;
+            }
+            _ => self.finish_self_test(ctx, Ok(())),
+        }
+        Ok(())
     }
 
     fn filters_ui(&mut self, ui: &mut egui::Ui) {
@@ -1147,6 +1261,11 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.self_test.is_some() {
+            if let Err(error) = self.self_test_step(ctx) {
+                self.finish_self_test(ctx, Err(error));
+            }
+        }
         let running = self.running();
         egui::TopBottomPanel::top("title")
             .frame(
@@ -1210,9 +1329,13 @@ impl eframe::App for App {
         if running {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
+        pointer_cursor(ctx);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        if self.self_test.is_some() {
+            return;
+        }
         if let Ok(code) = self.code() {
             storage.set_string(CODE_KEY, code);
         }
@@ -1228,14 +1351,78 @@ impl Drop for App {
     }
 }
 
-pub fn run() -> Result<(), String> {
-    let options = eframe::NativeOptions {
+/// Shows the hand cursor over anything that reacts to a click.
+fn pointer_cursor(ctx: &egui::Context) {
+    let hovered: Vec<egui::Id> = ctx.interaction_snapshot(|snapshot| snapshot.hovered.iter().copied().collect());
+    let clickable = hovered
+        .into_iter()
+        .filter_map(|id| ctx.read_response(id))
+        .any(|response| response.enabled() && response.sense.senses_click());
+    if clickable {
+        ctx.output_mut(|output| {
+            if output.cursor_icon == egui::CursorIcon::Default {
+                output.cursor_icon = egui::CursorIcon::PointingHand;
+            }
+        });
+    }
+}
+
+/// Started by a double click, Windows opens a console window just for this program; close it.
+#[cfg(windows)]
+fn hide_own_console() {
+    extern "system" {
+        fn GetConsoleProcessList(list: *mut u32, count: u32) -> u32;
+        fn FreeConsole() -> i32;
+    }
+    let mut list = [0u32; 2];
+    // One process on the console means nobody else, such as a terminal, is using it.
+    if unsafe { GetConsoleProcessList(list.as_mut_ptr(), 2) } == 1 {
+        unsafe { FreeConsole() };
+    }
+}
+
+fn options() -> eframe::NativeOptions {
+    eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280.0, 860.0])
             .with_min_inner_size([700.0, 400.0]),
         ..Default::default()
+    }
+}
+
+pub fn run() -> Result<(), String> {
+    #[cfg(windows)]
+    hide_own_console();
+    eframe::run_native("GoATS", options(), Box::new(|cc| Ok(Box::new(App::new(cc))))).map_err(|e| e.to_string())
+}
+
+/// Opens the window, runs a small search, opens a map and saves a screenshot of each stage into the folder.
+pub fn self_test(dir: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let outcome = Arc::new(Mutex::new(None));
+    let test = SelfTest {
+        dir: dir.to_path_buf(),
+        step: 0,
+        frames: 0,
+        since: Instant::now(),
+        outcome: outcome.clone(),
     };
-    eframe::run_native("GoATS", options, Box::new(|cc| Ok(Box::new(App::new(cc))))).map_err(|e| e.to_string())
+    let mut options = options();
+    // The self test must not read or change the user's saved settings.
+    options.persist_window = false;
+    eframe::run_native(
+        "GoATS",
+        options,
+        Box::new(|cc| {
+            let mut app = App::new(cc);
+            app.filter = default_filter();
+            app.self_test = Some(test);
+            Ok(Box::new(app))
+        }),
+    )
+    .map_err(|e| e.to_string())?;
+    let outcome = outcome.lock().unwrap().take();
+    outcome.unwrap_or_else(|| Err("the window closed before the self test finished".into()))
 }
 
 #[cfg(test)]
