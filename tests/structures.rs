@@ -11,7 +11,7 @@
 use goats::cubiomes::{mc, structure, structure_pos, Generator, Pos};
 use goats::filter::SeedInfo;
 use goats::filters::buried_treasure::{bt_at_chunk, bt_biome};
-use goats::filters::{bastion, desert_temple, jungle_temple, shipwreck, village};
+use goats::filters::{bastion, desert_temple, fortress, jungle_temple, shipwreck, village};
 
 fn mc_version(label: &str) -> i32 {
     match label {
@@ -111,6 +111,10 @@ fn structures_match_the_game() {
             "bastion_remnant" => {
                 info.bastions.push(pos);
                 Some(bastion::bastion_biome(seed, &mut info, &mut generator))
+            }
+            "fortress" => {
+                info.fortresses.push(pos);
+                Some(fortress::fortress_biome(seed, &mut info, &mut generator))
             }
             _ => None,
         };

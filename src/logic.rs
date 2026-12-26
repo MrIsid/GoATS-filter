@@ -147,6 +147,10 @@ pub fn biome_filter(seed: i64, info: &mut SeedInfo, f: &Filter, gens: &mut Gener
         return FailStructureSeed;
     }
 
+    if f.fortress && v >= mc::MC_1_18 && !fortress::fortress_biome(seed, info, &mut gens.nether) {
+        return FailStructureSeed;
+    }
+
     if f.stronghold {
         let found = if f.fsg_stronghold {
             stronghold::fsg_stronghold_pos(seed, info, f.sh_range_from_ref, f.check_sh_ocean, v, overworld)

@@ -91,3 +91,27 @@ int double_spawner(int64_t lower48, SeedInfo* seed_info, int mc_version) {
 
 	return 0;
 }
+
+// Since 1.18 a fortress only generates where its region has no bastion
+int fortress_biome(int64_t seed, SeedInfo* seed_info, Generator* world_gen) {
+	Generator nether_gen = *world_gen;
+	applySeed(&nether_gen, DIM_NETHER, seed);
+
+	int viable_fortresses = 0;
+
+	for (int i = 0; i < seed_info->fort_count; i++) {
+		Pos fort_pos = seed_info->fortresses[i];
+
+		if (isViableStructurePos(Fortress, &nether_gen, fort_pos.x, fort_pos.z, 0)) {
+			seed_info->fortresses[viable_fortresses] = fort_pos;
+			viable_fortresses++;
+		}
+	}
+
+	if (viable_fortresses) {
+		seed_info->fort_count = viable_fortresses;
+		return 1;
+	}
+
+	return 0;
+}
