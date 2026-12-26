@@ -544,7 +544,9 @@ fn quadrants(ui: &mut egui::Ui, mask: &mut i32) {
 
 fn loot(ui: &mut egui::Ui, items: &mut [(&str, &mut i32, i32)]) {
     ui.label("Minimum loot:");
-    egui::Grid::new(ui.id().with("loot")).num_columns(3).show(ui, |ui| {
+    // Each filter's grid needs its own id, or they overwrite each other's column widths.
+    let id = ui.id().with(("loot", items.first().map(|item| &*item.1 as *const i32)));
+    egui::Grid::new(id).num_columns(3).show(ui, |ui| {
         for (i, (label, value, max)) in items.iter_mut().enumerate() {
             ui.horizontal(|ui| {
                 ui.add(egui::DragValue::new(*value).range(0..=*max));
