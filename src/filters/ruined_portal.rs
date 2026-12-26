@@ -1,5 +1,6 @@
 use crate::cubiomes::{are_similar, biome, is_oceanic, mc, structure, structure_pos, Generator};
 use crate::filter::{RpLootRequirements, SeedInfo};
+use crate::loot;
 use crate::rng::{carver_rng, legacy_feature_rng, pick_weighted, xoroshiro_feature_rng, JavaRng};
 
 /// Finds an above-ground ruined portal within max_dist chunks in the positive quadrant.
@@ -92,7 +93,45 @@ const ENCHANTS: [[i32; 5]; 9] = [
     [9, 5, 7, 8, -1],    // leggings
 ];
 
-/// Rolls the portal chest and compares it with the loot requirements.
+/// 1.21: rolls the portal chest and compares it with the loot requirements.
+pub fn portal_loot_1_21(
+    seed: i64,
+    info: &SeedInfo,
+    required: &RpLootRequirements,
+    mc_version: i32,
+    overworld: &Generator,
+) -> bool {
+    let Some(pos) = info.ruined_portal else { return false };
+    let Some(chest) = loot::ruined_portal_chest(seed, pos, mc_version, overworld) else {
+        return false;
+    };
+    let chest = [chest];
+    let has = |item| loot::count(&chest, item);
+
+    let mut iron = has("iron_nugget") / 9;
+    let gold = (has("gold_nugget") + 9 * has("gold_ingot") + 81 * has("gold_block")) / 9;
+    let looting = chest[0]
+        .items
+        .iter()
+        .filter(|stack| stack.item == "golden_sword")
+        .filter_map(|stack| stack.enchant)
+        .filter(|&(enchant, _)| enchant == "looting")
+        .map(|(_, level)| level)
+        .max()
+        .unwrap_or(0);
+
+    if required.light != 0 && has("flint_and_steel") + has("fire_charge") == 0 {
+        // Without a lighter, one iron ingot plus flint can make one.
+        if has("flint") == 0 || iron == 0 {
+            return false;
+        }
+        iron -= 1;
+    }
+
+    iron >= required.iron && gold >= required.gold && has("obsidian") >= required.obby && looting >= required.looting
+}
+
+/// Before 1.21: rolls the portal chest and compares it with the loot requirements.
 pub fn portal_loot(seed: i64, info: &SeedInfo, required: &RpLootRequirements, mc_version: i32) -> bool {
     let Some(pos) = info.ruined_portal else { return false };
     let salt = 40005;

@@ -3,6 +3,7 @@
 use crate::cubiomes::{mc, Generator};
 use crate::filter::{Filter, SeedInfo};
 use crate::filters::*;
+use crate::loot;
 
 /// Biome generators for one worker thread.
 pub struct Generators {
@@ -129,13 +130,15 @@ pub fn biome_filter(seed: i64, info: &mut SeedInfo, f: &Filter, gens: &mut Gener
         {
             return Fail;
         }
-        if f.ruined_portal && f.check_rp_loot && !ruined_portal::portal_loot(seed, info, &f.rp_loot, v) {
+        // The 1.21 portal and shipwreck chests depend on the biome and are checked further down.
+        let before_1_21 = !loot::supported(v);
+        if f.ruined_portal && f.check_rp_loot && before_1_21 && !ruined_portal::portal_loot(seed, info, &f.rp_loot, v) {
             return Fail;
         }
         if f.desert_temple && f.check_dt_loot && !desert_temple::desert_temple_loot(seed, info, &f.dt_loot, v) {
             return Fail;
         }
-        if f.shipwreck && f.check_ship_loot && !shipwreck::shipwreck_loot(seed, info, &f.ship_loot, v) {
+        if f.shipwreck && f.check_ship_loot && before_1_21 && !shipwreck::shipwreck_loot(seed, info, &f.ship_loot, v) {
             return Fail;
         }
     }
@@ -173,6 +176,12 @@ pub fn biome_filter(seed: i64, info: &mut SeedInfo, f: &Filter, gens: &mut Gener
         if f.check_rp_loot && v < mc::MC_1_18 && !ruined_portal::portal_loot(seed, info, &f.rp_loot, v) {
             return Fail;
         }
+        if f.check_rp_loot
+            && loot::supported(v)
+            && !ruined_portal::portal_loot_1_21(seed, info, &f.rp_loot, v, overworld)
+        {
+            return Fail;
+        }
     }
 
     if f.buried_treasure {
@@ -195,6 +204,12 @@ pub fn biome_filter(seed: i64, info: &mut SeedInfo, f: &Filter, gens: &mut Gener
             return Fail;
         }
         if !shipwreck::shipwreck_biome(info, v, overworld) {
+            return Fail;
+        }
+        if f.check_ship_loot
+            && loot::supported(v)
+            && !shipwreck::shipwreck_loot_1_21(seed, info, &f.ship_loot, overworld)
+        {
             return Fail;
         }
     }

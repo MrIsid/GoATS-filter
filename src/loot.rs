@@ -369,6 +369,16 @@ pub struct Chest {
     pub items: Vec<Stack>,
 }
 
+/// How many of an item a structure's chests hold together.
+pub fn count(chests: &[Chest], item: &str) -> i32 {
+    chests
+        .iter()
+        .flat_map(|chest| &chest.items)
+        .filter(|stack| stack.item == item)
+        .map(|stack| stack.count)
+        .sum()
+}
+
 /// Whether chests are calculated for a version: the tables and seeds are those of 1.21.
 pub fn supported(mc_version: i32) -> bool {
     mc_version >= mc::MC_1_21_1
