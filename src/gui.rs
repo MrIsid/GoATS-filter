@@ -1143,11 +1143,12 @@ impl eframe::App for App {
                     });
                 });
             });
+        let map_room = if self.map_open { 200.0 } else { 0.0 };
         egui::SidePanel::left("filters")
             .resizable(true)
             .default_width(430.0)
-            // Leave room for the search controls and the seed list, also with large text.
-            .max_width((ctx.available_rect().width() - 260.0).max(160.0))
+            // Leave room for the search controls and the seed list, and for the map when it is open.
+            .max_width((ctx.available_rect().width() - 260.0 - map_room).max(160.0))
             .show(ctx, |ui| {
                 egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
                     ui.add_enabled_ui(!running, |ui| self.filters_ui(ui));
