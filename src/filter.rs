@@ -201,13 +201,21 @@ pub struct Filter {
     pub dt_quadrants: i32,
 }
 
-/// Cubiomes version for each minor version number used in filter codes (1.0 to 1.21).
+/// Version for each number used in filter codes: 0 to 21 for 1.0 to 1.21, then 22 for 1.21.11.
 #[rustfmt::skip]
-pub const SUPPORTED_VERSIONS: [i32; 22] = [
+pub const SUPPORTED_VERSIONS: [i32; 23] = [
     mc::MC_1_0, 4, 5, mc::MC_1_3, 7, 8, 9, 10, 11, mc::MC_1_9,
     13, 14, 15, mc::MC_1_13, 17, 18, mc::MC_1_16, mc::MC_1_17, mc::MC_1_18, mc::MC_1_19,
-    mc::MC_1_20, mc::MC_1_21,
+    mc::MC_1_20, mc::MC_1_21, mc::MC_1_21_11,
 ];
+
+/// The name of the version a filter code number stands for.
+pub fn version_name(number: i64) -> String {
+    match number {
+        22 => "1.21.11".to_owned(),
+        _ => format!("1.{number}"),
+    }
+}
 
 impl Filter {
     /// Parses a filter code: whitespace-separated integers, read in the same order as the C parser.
@@ -237,7 +245,7 @@ impl Filter {
         f.mc_version = *usize::try_from(version)
             .ok()
             .and_then(|v| SUPPORTED_VERSIONS.get(v))
-            .ok_or_else(|| format!("unsupported Minecraft version 1.{version}"))?;
+            .ok_or_else(|| format!("unsupported Minecraft version {}", version_name(version)))?;
 
         let seed_requirement = next()?;
         f.seed_requirement = if seed_requirement < 0 {
@@ -596,7 +604,8 @@ mod tests {
     #[test]
     fn rejects_unknown_versions() {
         assert_eq!(Filter::parse("21 1 0").unwrap().mc_version, mc::MC_1_21);
-        assert!(Filter::parse("22 1 0").is_err());
+        assert_eq!(Filter::parse("22 1 0").unwrap().mc_version, mc::MC_1_21_11);
+        assert!(Filter::parse("23 1 0").is_err());
         assert!(Filter::parse("abc").is_err());
     }
 }

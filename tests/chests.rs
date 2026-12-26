@@ -1,5 +1,5 @@
 //! Checks chest contents against the official Minecraft server.
-//! tests/reference/chests.tsv was recorded with tools/mc-reference/chest_probe.py on 1.21.1 and 1.21.4:
+//! tests/reference/chests.tsv was recorded with tools/mc-reference/chest_probe.py on 1.21.1, 1.21.4 and 1.21.11:
 //! structure, chest position, loot table, LootTableSeed and contents.
 
 use goats::cubiomes::{mc, Generator, Pos};
@@ -8,6 +8,15 @@ use goats::filters::{desert_temple, shipwreck};
 use goats::loot;
 use std::collections::BTreeMap;
 
+fn version(label: &str) -> i32 {
+    match label {
+        "1.21.1" => mc::MC_1_21_1,
+        "1.21.4" => mc::MC_1_21,
+        "1.21.11" => mc::MC_1_21_11,
+        other => panic!("no model for {other}"),
+    }
+}
+
 /// Rolling a chest from its loot table seed gives the items, counts and enchantments of the game.
 #[test]
 fn rolled_chests_match_the_game() {
@@ -15,8 +24,11 @@ fn rolled_chests_match_the_game() {
     let mut wrong = Vec::new();
     for line in include_str!("reference/chests.tsv").lines() {
         let f: Vec<&str> = line.split('\t').collect();
-        let Some(table) = loot::table(f[8]) else { continue };
-        let mut rolled: Vec<String> = loot::roll(table, f[9].parse().unwrap())
+        let mc_version = version(f[0]);
+        let Some(table) = loot::table(f[8], mc_version) else {
+            continue;
+        };
+        let mut rolled: Vec<String> = loot::roll(table, f[9].parse().unwrap(), mc_version)
             .iter()
             .map(|stack| stack.to_string())
             .collect();
@@ -42,7 +54,7 @@ fn rolled_chests_match_the_game() {
         wrong.len(),
         wrong.join("\n")
     );
-    assert!(checked >= 250, "only {checked} chests checked");
+    assert!(checked >= 390, "only {checked} chests checked");
 }
 
 /// The chests of a structure are where the game puts them and have its loot table seeds.
@@ -57,7 +69,7 @@ fn structure_chests_match_the_game() {
 
     for line in include_str!("reference/chests.tsv").lines() {
         let f: Vec<&str> = line.split('\t').collect();
-        let mc_version = if f[0] == "1.21.1" { mc::MC_1_21_1 } else { mc::MC_1_21 };
+        let mc_version = version(f[0]);
         let seed: i64 = f[1].parse().unwrap();
         let start = Pos {
             x: f[3].parse().unwrap(),
@@ -79,14 +91,14 @@ fn structure_chests_match_the_game() {
 
         let chests = match (f[2], f[8]) {
             ("shipwreck", "shipwreck_supply" | "shipwreck_map" | "shipwreck_treasure") => {
-                let chests = loot::shipwreck_chests(seed, start, overworld);
+                let chests = loot::shipwreck_chests(seed, start, mc_version, overworld);
                 if chests.is_empty() {
                     beached += 1;
                     continue;
                 }
                 chests
             }
-            ("desert_pyramid", "desert_pyramid") => loot::desert_pyramid_chests(seed, start),
+            ("desert_pyramid", "desert_pyramid") => loot::desert_pyramid_chests(seed, start, mc_version),
             ("ruined_portal", "ruined_portal") => {
                 portals += 1;
                 loot::ruined_portal_chest(seed, start, mc_version, overworld)
@@ -115,8 +127,8 @@ fn structure_chests_match_the_game() {
         wrong.len(),
         wrong.join("\n")
     );
-    assert!(checked >= 240, "only {checked} chests checked");
-    assert!(beached <= 12, "{beached} chests of beached ships");
+    assert!(checked >= 360, "only {checked} chests checked");
+    assert!(beached <= 18, "{beached} chests of beached ships");
     assert!(
         wrong_portals * 8 <= portals,
         "{wrong_portals} of {portals} portal chests differ"
@@ -154,7 +166,7 @@ fn loot_filters_follow_the_game() {
 
     let (mut ships, mut pyramids) = (0, 0);
     for ((label, seed, kind, x, z), items) in structures {
-        let mc_version = if label == "1.21.1" { mc::MC_1_21_1 } else { mc::MC_1_21 };
+        let mc_version = version(label);
         let pos = Pos { x, z };
         let has = |item: &str| items.get(item).copied().unwrap_or(0);
 
@@ -197,7 +209,7 @@ fn loot_filters_follow_the_game() {
         } else {
             let mut overworld = Generator::new(mc_version);
             overworld.apply_overworld(seed);
-            if loot::shipwreck_chests(seed, pos, &overworld).is_empty() {
+            if loot::shipwreck_chests(seed, pos, mc_version, &overworld).is_empty() {
                 continue; // beached
             }
             let exact = ShipLootRequirements {
@@ -212,7 +224,7 @@ fn loot_filters_follow_the_game() {
             let accepts = |required: &ShipLootRequirements| {
                 let mut info = SeedInfo::default();
                 info.shipwrecks.push(pos);
-                shipwreck::shipwreck_loot_1_21(seed, &mut info, required, &overworld)
+                shipwreck::shipwreck_loot_1_21(seed, &mut info, required, mc_version, &overworld)
             };
             assert!(accepts(&exact), "{label} {seed} ship at {x} {z}: {exact:?}");
             for more in [
@@ -238,5 +250,5 @@ fn loot_filters_follow_the_game() {
             ships += 1;
         }
     }
-    assert!(ships >= 30 && pyramids >= 10, "{ships} ships, {pyramids} pyramids");
+    assert!(ships >= 45 && pyramids >= 15, "{ships} ships, {pyramids} pyramids");
 }

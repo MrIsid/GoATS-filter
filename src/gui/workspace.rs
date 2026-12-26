@@ -252,7 +252,13 @@ impl Collection {
         let mut csv = String::from("seed,version,note,details\n");
         for e in &self.seeds {
             let quote = |text: &str| format!("\"{}\"", text.replace('"', "\"\""));
-            csv += &format!("{},1.{},{},{}\n", e.seed, e.version, quote(&e.note), quote(&e.details));
+            csv += &format!(
+                "{},{},{},{}\n",
+                e.seed,
+                goats::filter::version_name(e.version),
+                quote(&e.note),
+                quote(&e.details)
+            );
         }
         csv
     }

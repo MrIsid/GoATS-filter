@@ -262,3 +262,135 @@
 1.21.4	2712756397743866543	ruined_portal	16	96	18	48	104	ruined_portal	-1305526134112769822	flint=11,flint_and_steel=2,gold_ingot=8,light_weighted_pressure_plate=1
 1.21.4	2712756397743866543	ruined_portal	192	-592	199	98	-579	ruined_portal	-4290705828661985157	fire_charge=1,gold_nugget=4,golden_leggings[unbreaking 2]=1,iron_nugget=10,obsidian=1
 1.21.4	2712756397743866543	shipwreck	176	192	173	50	207	shipwreck_supply	-8920733827958868978	carrot=6,leather_chestplate[unbreaking 2]=1,leather_helmet[aqua_affinity 1]=1,wheat=14
+1.21.11	-4172144997902289642	ruined_portal	-464	48	-461	49	54	ruined_portal	-2275492562345573413	flint_and_steel=2,golden_hoe[fortune 2]=1,iron_nugget=16,lodestone=2
+1.21.11	-4172144997902289642	ruined_portal	48	-480	51	38	-455	ruined_portal	-842530879113158685	flint=1,flint_and_steel=1,golden_axe[fortune 3]=1,golden_axe[mending 1]=2,iron_nugget=15,lodestone=2
+1.21.11	-4172144997902289642	ruined_portal	272	64	278	42	58	ruined_portal	2710468930067713136	flint_and_steel=1,golden_axe[bane_of_arthropods 3]=1,golden_axe[smite 3]=1,iron_nugget=22,lodestone=2
+1.21.11	-4172144997902289642	shipwreck	-352	48	-348	49	56	shipwreck_supply	-5293692906831233820	carrot=5,gunpowder=4,moss_block=4,potato=2,pumpkin=1,wheat=17
+1.21.11	-4172144997902289642	shipwreck	-336	-304	-329	50	-291	shipwreck_treasure	6681552830002590407	emerald=3,experience_bottle=1,iron_ingot=1,iron_nugget=4,lapis_lazuli=8
+1.21.11	-4172144997902289642	shipwreck	-336	-304	-322	53	-290	shipwreck_map	5885388613172683591	feather=2,filled_map=1,paper=9
+1.21.11	-4172144997902289642	shipwreck	64	256	71	38	269	shipwreck_treasure	-8865885956328423344	emerald=6,experience_bottle=1,gold_nugget=3,iron_ingot=3,iron_nugget=10,lapis_lazuli=8
+1.21.11	-4172144997902289642	shipwreck	64	256	78	41	270	shipwreck_map	-6247403911493983601	compass=1,feather=5,filled_map=1,paper=10
+1.21.11	-4172144997902289642	shipwreck	144	-272	141	38	-258	shipwreck_supply	5067812240133221810	gunpowder=3,leather_leggings[vanishing_curse 1]=1,poisonous_potato=11,rotten_flesh=8,suspicious_stew=2,wheat=10
+1.21.11	-4172144997902289642	shipwreck	144	-272	152	38	-259	shipwreck_map	5135941143193988305	book=4,feather=4,filled_map=1,map=1
+1.21.11	-4172144997902289642	shipwreck	144	-272	157	37	-256	shipwreck_treasure	8910590957525825982	coast_armor_trim_smithing_template=2,iron_ingot=6,iron_nugget=22,lapis_lazuli=8
+1.21.11	-777	ruined_portal	-448	-512	-440	57	-503	ruined_portal	649674025781966671	fire_charge=1,flint_and_steel=1,golden_pickaxe[silk_touch 1]=1,iron_nugget=17,lodestone=1
+1.21.11	-777	ruined_portal	-288	352	-288	56	354	ruined_portal	-1562059308853188089	fire_charge=1,flint_and_steel=1,gold_nugget=19,golden_pickaxe[mending 1]=1,iron_nugget=16,obsidian=2
+1.21.11	-777	ruined_portal	80	144	89	57	147	ruined_portal	5986262854119210586	fire_charge=1,flint_and_steel=1,gold_nugget=21,golden_apple=1,golden_helmet[mending 1]=1,light_weighted_pressure_plate=1,obsidian=4
+1.21.11	-777	ruined_portal	160	-608	158	53	-608	ruined_portal	-5452682053175663829	fire_charge=1,flint=4,golden_apple=1,golden_leggings[blast_protection 4]=1,iron_nugget=12
+1.21.11	-777	shipwreck	-256	-96	-253	52	-79	shipwreck_map	-686183601038798311	coast_armor_trim_smithing_template=2,feather=3,filled_map=1,paper=9
+1.21.11	-777	shipwreck	-256	-96	-252	52	-88	shipwreck_supply	1366399294097416277	coal=4,coast_armor_trim_smithing_template=2,leather_chestplate[thorns 3]=1,moss_block=2,paper=6,suspicious_stew=2
+1.21.11	-777	shipwreck	-208	0	-213	48	14	shipwreck_map	-2698578106163366809	compass=1,filled_map=1,paper=3
+1.21.11	-777	shipwreck	-208	0	-207	50	13	shipwreck_treasure	-7658134944800160571	emerald=8,iron_ingot=9,iron_nugget=11,lapis_lazuli=10
+1.21.11	-777	shipwreck	192	112	194	56	134	shipwreck_map	-3917007786500435576	feather=2,filled_map=1,paper=7
+1.21.11	-777	shipwreck	192	112	197	55	129	shipwreck_treasure	-9070091848008340254	diamond=1,emerald=2,iron_ingot=9,iron_nugget=15,lapis_lazuli=11
+1.21.11	-777	shipwreck	304	-192	301	43	-178	shipwreck_supply	-6980971005392640885	leather_boots[protection 4]=1,leather_chestplate[thorns 2]=1,moss_block=3,potato=4,rotten_flesh=21
+1.21.11	-777	shipwreck	304	-192	312	43	-179	shipwreck_map	-5356834064808357016	coast_armor_trim_smithing_template=2,copper_nautilus_armor=1,filled_map=1,paper=13
+1.21.11	-777	shipwreck	304	-192	317	42	-176	shipwreck_treasure	4889292961932907959	emerald=3,experience_bottle=1,iron_ingot=11,iron_nugget=17,lapis_lazuli=11
+1.21.11	1	ruined_portal	-384	240	-392	39	246	ruined_portal	8819631258480164103	fire_charge=1,flint=5,golden_axe[unbreaking 3]=1,golden_boots[mending 1]=1,golden_helmet[thorns 1]=1,golden_sword[fire_aspect 2]=1
+1.21.11	1	ruined_portal	-256	-576	-260	56	-576	ruined_portal	-6605299847594455700	fire_charge=1,flint=1,golden_hoe[efficiency 4]=1,golden_sword[smite 2]=1
+1.21.11	1	ruined_portal	240	-640	245	47	-638	ruined_portal	-1656690961261736022	flint_and_steel=3,golden_chestplate[protection 4]=1,golden_helmet[fire_protection 4]=1,golden_hoe[mending 1]=1,light_weighted_pressure_plate=1,lodestone=1,obsidian=2
+1.21.11	1	ruined_portal	304	288	300	71	290	ruined_portal	-8268485896371887404	flint=4,flint_and_steel=2,golden_boots[mending 1]=1,golden_leggings[unbreaking 2]=1,golden_shovel[mending 1]=1,golden_sword[mending 1]=1
+1.21.11	1	shipwreck	-288	176	-277	40	192	shipwreck_supply	-3113768475271674422	gunpowder=3,leather_chestplate[fire_protection 3]=1,leather_leggings[binding_curse 1]=1,moss_block=3,rotten_flesh=10
+1.21.11	1	shipwreck	-208	-320	-204	37	-312	shipwreck_supply	5725659344775462753	coal=7,gunpowder=4,leather_boots[thorns 3]=1,leather_leggings[projectile_protection 1]=1,poisonous_potato=6,potato=2,suspicious_stew=3
+1.21.11	1	shipwreck	-208	-320	-203	37	-302	shipwreck_map	-1931176137514432492	feather=4,filled_map=1,paper=12
+1.21.11	1	shipwreck	-208	-320	-202	39	-296	shipwreck_treasure	5960831483988186421	coast_armor_trim_smithing_template=2,emerald=3,gold_ingot=5,gold_nugget=9,iron_ingot=1,iron_nugget=14,lapis_lazuli=5
+1.21.11	1	shipwreck	256	-288	250	57	-272	shipwreck_map	-1320422227721825383	filled_map=1,paper=17
+1.21.11	1	shipwreck	256	-288	257	54	-271	shipwreck_treasure	1527899543826198119	iron_ingot=10,iron_nugget=10
+1.21.11	1000	ruined_portal	-544	336	-544	63	338	ruined_portal	7574845334205684777	enchanted_golden_apple=1,glistering_melon_slice=9,gold_nugget=18,golden_axe[silk_touch 1]=1,lodestone=2
+1.21.11	1000	ruined_portal	176	-464	182	49	-467	ruined_portal	-8971384692422592708	flint=2,flint_and_steel=1,gold_nugget=23,golden_chestplate[thorns 1]=1,obsidian=1
+1.21.11	1000	ruined_portal	320	16	321	63	29	ruined_portal	4734717550202766289	fire_charge=1,flint_and_steel=1,golden_chestplate[blast_protection 3]=1,golden_hoe[unbreaking 1]=1,iron_nugget=14,obsidian=4
+1.21.11	1000	shipwreck	-144	192	-137	69	209	shipwreck_treasure	-5685585266759845476	diamond=1,gold_nugget=6,iron_ingot=11,iron_nugget=9,lapis_lazuli=6
+1.21.11	1000	shipwreck	-144	192	-131	67	208	shipwreck_map	-9138990190896829013	filled_map=1,paper=19
+1.21.11	1001	ruined_portal	-576	80	-572	76	92	ruined_portal	-7072866528557094536	clock=1,flint_and_steel=1,golden_chestplate[protection 4]=1,golden_helmet[respiration 1]=1,golden_pickaxe[vanishing_curse 1]=1,golden_shovel[silk_touch 1]=1,golden_sword[sharpness 2]=1,lodestone=2,obsidian=1
+1.21.11	1001	ruined_portal	-384	-560	-370	63	-557	ruined_portal	8441143121834486841	clock=1,fire_charge=2,golden_apple=1,golden_boots[vanishing_curse 1]=1,golden_pickaxe[efficiency 3]=1,golden_pickaxe[mending 1]=1,lodestone=2
+1.21.11	1001	ruined_portal	192	-624	202	83	-621	ruined_portal	-9076532226276154559	fire_charge=1,flint=4,golden_horse_armor=1,golden_shovel[unbreaking 2]=1,iron_nugget=9,lodestone=1
+1.21.11	1001	ruined_portal	304	160	315	65	166	ruined_portal	496179099719605312	fire_charge=1,golden_apple=1,golden_axe[efficiency 4]=1,golden_boots[thorns 2]=1,golden_chestplate[binding_curse 1]=1,iron_nugget=9,lodestone=1
+1.21.11	1001	shipwreck	176	-240	180	54	-231	shipwreck_supply	-4174387059644885641	carrot=15,moss_block=7,pumpkin=1
+1.21.11	1001	shipwreck	176	-240	181	54	-222	shipwreck_map	1536749683213209123	feather=3,filled_map=1,paper=12
+1.21.11	1001	shipwreck	176	-240	182	56	-216	shipwreck_treasure	2340911810436917835	emerald=7,gold_nugget=8,iron_ingot=11,iron_nugget=8,lapis_lazuli=3
+1.21.11	1001	shipwreck	240	112	237	61	127	shipwreck_supply	-2297327500799811502	coast_armor_trim_smithing_template=2,leather_boots[binding_curse 1]=1,leather_chestplate[vanishing_curse 1]=1,leather_helmet[aqua_affinity 1]=1,moss_block=1,paper=9,pumpkin=3,rotten_flesh=16,suspicious_stew=3
+1.21.11	1001	shipwreck	240	112	247	59	126	shipwreck_map	-3148531875435062554	book=3,coast_armor_trim_smithing_template=2,feather=6,filled_map=1
+1.21.11	1001	shipwreck	240	112	253	61	125	shipwreck_treasure	8093132003953351962	diamond=1,emerald=6,iron_ingot=6,iron_nugget=42
+1.21.11	1002	ruined_portal	-560	320	-556	-20	322	ruined_portal	-3751833551286619273	flint_and_steel=1,gold_nugget=7,golden_boots[fire_protection 4]=1,golden_chestplate[mending 1]=1,golden_chestplate[vanishing_curse 1]=1,golden_helmet[aqua_affinity 1]=1,golden_shovel[fortune 3]=1,golden_sword[sweeping_edge 1]=1
+1.21.11	1002	ruined_portal	-400	-400	-395	76	-398	ruined_portal	-8177821132940657175	flint=4,flint_and_steel=1,gold_nugget=17,golden_apple=1,golden_chestplate[vanishing_curse 1]=1,golden_sword[looting 1]=1,lodestone=2,obsidian=2
+1.21.11	1002	ruined_portal	160	-480	165	45	-478	ruined_portal	6166118844436071165	fire_charge=2,flint_and_steel=4,gold_nugget=6,lodestone=1,obsidian=2
+1.21.11	1002	ruined_portal	304	368	307	-35	370	ruined_portal	-131197461615176935	flint=1,gold_ingot=3,golden_chestplate[binding_curse 1]=1,golden_hoe[fortune 3]=1,lodestone=2,obsidian=2
+1.21.11	1002	shipwreck	0	240	6	40	254	shipwreck_treasure	-2869815324488486174	emerald=5,gold_nugget=7,iron_ingot=9,iron_nugget=9
+1.21.11	1002	shipwreck	0	240	11	41	257	shipwreck_map	916479720036952987	filled_map=1,paper=18
+1.21.11	1007	ruined_portal	-480	256	-476	44	258	ruined_portal	-6354111370630163369	fire_charge=1,flint=5,flint_and_steel=1,golden_chestplate[vanishing_curse 1]=1,lodestone=1
+1.21.11	1007	ruined_portal	-352	-512	-353	50	-508	ruined_portal	-7954418426021822541	flint=4,flint_and_steel=1,gold_nugget=21,golden_axe[vanishing_curse 1]=1,golden_helmet[projectile_protection 4]=1,iron_nugget=15,lodestone=2,obsidian=1
+1.21.11	1007	ruined_portal	208	-608	200	111	-602	ruined_portal	-9118444370693331445	fire_charge=2,golden_apple=1,golden_hoe[efficiency 1]=1,lodestone=2,obsidian=2
+1.21.11	1007	ruined_portal	272	48	282	10	55	ruined_portal	2556399326224183970	glistering_melon_slice=7,golden_helmet[aqua_affinity 1]=1,iron_nugget=15,lodestone=1,obsidian=4
+1.21.11	1007	shipwreck	-160	-208	-163	53	-195	shipwreck_map	-6191414959437022008	coast_armor_trim_smithing_template=2,feather=13,filled_map=1
+1.21.11	1007	shipwreck	-160	-208	-158	52	-192	shipwreck_treasure	-6009012169062867249	coast_armor_trim_smithing_template=2,emerald=5,gold_nugget=9,iron_ingot=9,iron_nautilus_armor=1,iron_nugget=2
+1.21.11	1019	ruined_portal	-528	176	-514	66	180	ruined_portal	2824960746430435219	golden_helmet[blast_protection 1]=1,golden_hoe[efficiency 3]=1,golden_leggings[fire_protection 4]=1,golden_leggings[protection 3]=1,golden_pickaxe[mending 1]=1,iron_nugget=15,lodestone=1,obsidian=4
+1.21.11	1019	ruined_portal	32	-528	36	112	-526	ruined_portal	5785731916263044565	flint=3,glistering_melon_slice=9,golden_carrot=12,golden_leggings[vanishing_curse 1]=1,lodestone=1
+1.21.11	1019	ruined_portal	96	128	99	120	130	ruined_portal	7953183865002565913	fire_charge=1,flint_and_steel=1,golden_helmet[binding_curse 1]=1,iron_nugget=17,lodestone=1
+1.21.11	1023	ruined_portal	-496	-384	-488	11	-378	ruined_portal	4458126805966488726	fire_charge=1,gold_ingot=2,golden_boots[fire_protection 2]=1,golden_chestplate[mending 1]=1,iron_nugget=25,obsidian=2
+1.21.11	1023	ruined_portal	-496	240	-495	144	245	ruined_portal	7728870035445675599	fire_charge=3,golden_boots[fire_protection 4]=1,golden_hoe[fortune 2]=1,light_weighted_pressure_plate=1,lodestone=2,obsidian=4
+1.21.11	1023	ruined_portal	64	-464	67	68	-462	ruined_portal	375876363455758830	flint=6,flint_and_steel=1,golden_boots[unbreaking 1]=1,golden_helmet[binding_curse 1]=1,golden_helmet[vanishing_curse 1]=1,golden_hoe[unbreaking 1]=1,lodestone=2,obsidian=1
+1.21.11	1023	ruined_portal	128	192	129	97	197	ruined_portal	-3762045971852156414	fire_charge=3,flint=4,gold_nugget=24,golden_shovel[vanishing_curse 1]=1,iron_nugget=16,lodestone=2
+1.21.11	1032	desert_pyramid	-224	48	-216	58	58	desert_pyramid	1394624291648551418	bone=6,enchanted_book[silk_touch 1]=1,iron_horse_armor=1,string=8
+1.21.11	1032	desert_pyramid	-224	48	-214	58	56	desert_pyramid	-2863867005292501397	bone=10,gunpowder=6,rotten_flesh=20,sand=1
+1.21.11	1032	desert_pyramid	-224	48	-214	58	60	desert_pyramid	-3714283102046829200	bone=6,iron_horse_armor=1,rotten_flesh=4,sand=6,string=5
+1.21.11	1032	desert_pyramid	-224	48	-212	58	58	desert_pyramid	4272712276818019690	bone=2,diamond_horse_armor=1,gunpowder=10,rotten_flesh=6
+1.21.11	1032	ruined_portal	-544	-256	-548	74	-254	ruined_portal	-6953105775780245246	fire_charge=1,flint=6,flint_and_steel=1,glistering_melon_slice=8,light_weighted_pressure_plate=1,obsidian=1
+1.21.11	1032	ruined_portal	-288	64	-280	62	70	ruined_portal	-6101064220608266063	flint_and_steel=2,golden_chestplate[mending 1]=1,golden_sword[bane_of_arthropods 1]=1,iron_nugget=14,lodestone=1,obsidian=1
+1.21.11	1032	ruined_portal	64	-336	68	64	-330	ruined_portal	-857082625601671457	fire_charge=1,flint=3,golden_leggings[vanishing_curse 1]=1,light_weighted_pressure_plate=1,lodestone=2,obsidian=4
+1.21.11	1032	ruined_portal	208	128	212	-16	130	ruined_portal	8259069596477272606	fire_charge=1,flint=4,gold_nugget=8,golden_pickaxe[mending 1]=1,golden_pickaxe[vanishing_curse 1]=1,iron_nugget=34,lodestone=1
+1.21.11	1034	desert_pyramid	-384	-352	-376	57	-342	desert_pyramid	7855941901613899465	bone=12,emerald=1,rotten_flesh=7,sand=7,spider_eye=2
+1.21.11	1034	desert_pyramid	-384	-352	-374	57	-344	desert_pyramid	-7534935251055368580	bone=11,leather=4,sand=2,spider_eye=3,string=5
+1.21.11	1034	desert_pyramid	-384	-352	-374	57	-340	desert_pyramid	1901933228808693696	bone=10,gold_ingot=6,gunpowder=2,leather=5,rotten_flesh=6,string=4
+1.21.11	1034	desert_pyramid	-384	-352	-372	57	-342	desert_pyramid	7462919090636887256	golden_apple=1,golden_horse_armor=1,gunpowder=1,rotten_flesh=6,sand=7
+1.21.11	1034	desert_pyramid	-160	304	-152	53	314	desert_pyramid	-3333917895960943173	dune_armor_trim_smithing_template=2,enchanted_book[mending 1]=1,gold_ingot=5,gunpowder=7,iron_ingot=4,rotten_flesh=6,sand=6,spider_eye=3,string=4
+1.21.11	1034	desert_pyramid	-160	304	-150	53	312	desert_pyramid	4338695270541703197	bone=13,golden_apple=1,iron_ingot=3,sand=8,string=3
+1.21.11	1034	desert_pyramid	-160	304	-150	53	316	desert_pyramid	676324265239004595	bone=5,enchanted_book[looting 3]=1,gold_ingot=6,golden_apple=1,gunpowder=7,rotten_flesh=1,string=11
+1.21.11	1034	desert_pyramid	-160	304	-148	53	314	desert_pyramid	-2925241182834326246	bone=19,gold_ingot=11,gunpowder=1,string=11
+1.21.11	1034	ruined_portal	-560	-272	-552	61	-266	ruined_portal	-5651881973070790405	flint=2,golden_chestplate[vanishing_curse 1]=1,golden_hoe[fortune 1]=1,golden_leggings[blast_protection 2]=1,golden_shovel[mending 1]=1,lodestone=2,obsidian=2
+1.21.11	1034	ruined_portal	-304	32	-304	69	34	ruined_portal	-8406770680104971498	flint=1,glistering_melon_slice=4,golden_carrot=11,golden_helmet[thorns 3]=1,golden_leggings[thorns 2]=1,golden_sword[sharpness 4]=1,iron_nugget=26,lodestone=2
+1.21.11	1034	ruined_portal	48	-384	52	49	-378	ruined_portal	-7367863486175673731	flint=2,flint_and_steel=1,golden_pickaxe[efficiency 3]=1,golden_pickaxe[fortune 3]=1,iron_nugget=11,lodestone=1
+1.21.11	1034	ruined_portal	192	112	198	64	112	ruined_portal	-5338297739169698277	golden_axe[unbreaking 3]=1,golden_boots[protection 4]=1,golden_chestplate[mending 1]=1,golden_chestplate[unbreaking 1]=1,golden_leggings[fire_protection 1]=1,iron_nugget=9,lodestone=2
+1.21.11	1034	shipwreck	256	-320	260	52	-298	shipwreck_supply	-4883183519520904127	carrot=4,coal=7,coast_armor_trim_smithing_template=2,iron_nautilus_armor=1,leather_leggings[vanishing_curse 1]=1,moss_block=1,suspicious_stew=2
+1.21.11	1034	shipwreck	256	-320	261	52	-307	shipwreck_map	-4438001243277611224	book=4,feather=1,map=1,paper=2
+1.21.11	1034	shipwreck	256	-320	262	49	-314	shipwreck_treasure	9071658662588958832	coast_armor_trim_smithing_template=2,emerald=8,experience_bottle=2,gold_nugget=3,iron_ingot=10,lapis_lazuli=20
+1.21.11	1040	ruined_portal	-624	192	-622	62	199	ruined_portal	8422793304927040194	clock=1,fire_charge=1,flint=4,iron_nugget=30,lodestone=1
+1.21.11	1040	ruined_portal	-464	-496	-464	36	-494	ruined_portal	-1722339686443698657	fire_charge=1,flint_and_steel=1,golden_leggings[binding_curse 1]=1,lodestone=1,obsidian=2
+1.21.11	1040	ruined_portal	160	384	173	53	393	ruined_portal	3263591202206557495	clock=1,flint=3,golden_leggings[binding_curse 1]=1,golden_shovel[vanishing_curse 1]=1,iron_nugget=18,lodestone=2,obsidian=3
+1.21.11	1040	ruined_portal	256	-336	266	70	-337	ruined_portal	266966343293557023	flint=3,golden_carrot=7,golden_leggings[vanishing_curse 1]=1,golden_shovel[silk_touch 1]=1,obsidian=2
+1.21.11	1040	shipwreck	-144	-288	-147	51	-275	shipwreck_map	6022200850664259985	feather=9,filled_map=1,golden_nautilus_armor=1,paper=1
+1.21.11	1040	shipwreck	-144	-288	-142	50	-272	shipwreck_treasure	8972430676102598506	emerald=1,experience_bottle=1,iron_ingot=5,iron_nugget=7,lapis_lazuli=15
+1.21.11	1040	shipwreck	-80	16	-78	53	34	shipwreck_treasure	6336663794111864389	emerald=5,experience_bottle=1,gold_nugget=5,golden_nautilus_armor=1,iron_ingot=7,lapis_lazuli=19
+1.21.11	1040	shipwreck	-80	16	-77	51	40	shipwreck_map	7931129039201860618	book=1,compass=2,filled_map=1
+1.21.11	1040	shipwreck	112	-384	109	54	-369	shipwreck_supply	-3335862036468061913	carrot=6,coal=4,moss_block=2,rotten_flesh=9
+1.21.11	1040	shipwreck	112	-384	118	54	-368	shipwreck_map	5131986997830045121	book=5,clock=1,filled_map=1,paper=2
+1.21.11	1058	desert_pyramid	176	80	184	56	90	desert_pyramid	-664118846289610892	gold_ingot=7,golden_apple=1,gunpowder=5,iron_horse_armor=1,iron_ingot=3,sand=4,string=7
+1.21.11	1058	desert_pyramid	176	80	186	56	88	desert_pyramid	-7766244469044015982	bone=2,gold_ingot=3,golden_apple=1,gunpowder=2,rotten_flesh=7,spider_eye=1,string=8
+1.21.11	1058	desert_pyramid	176	80	186	56	92	desert_pyramid	3954708254846382884	copper_horse_armor=1,enchanted_book[looting 1]=1,gunpowder=18
+1.21.11	1058	desert_pyramid	176	80	188	56	90	desert_pyramid	6693449398476164108	bone=6,gunpowder=18,leather=6,sand=6
+1.21.11	1058	desert_pyramid	224	-336	232	52	-326	desert_pyramid	8819797130578245612	bone=4,gunpowder=4,rotten_flesh=10,sand=7
+1.21.11	1058	desert_pyramid	224	-336	234	52	-328	desert_pyramid	7433392196891493422	golden_apple=1,gunpowder=3,leather=4,sand=9,spider_eye=3,string=6
+1.21.11	1058	desert_pyramid	224	-336	234	52	-324	desert_pyramid	3259652365176982478	bone=10,rotten_flesh=5,sand=9,string=6
+1.21.11	1058	desert_pyramid	224	-336	236	52	-326	desert_pyramid	-1763208847739084999	bone=7,gold_ingot=7,iron_ingot=2,sand=5,string=4
+1.21.11	1058	ruined_portal	-624	128	-622	47	120	ruined_portal	3557191515702781824	golden_hoe[efficiency 1]=1,golden_leggings[projectile_protection 1]=1,golden_pickaxe[unbreaking 2]=1,obsidian=1
+1.21.11	1058	ruined_portal	-592	-400	-590	53	-408	ruined_portal	-6802064898402905852	fire_charge=1,flint=3,flint_and_steel=2,golden_chestplate[vanishing_curse 1]=1,golden_leggings[binding_curse 1]=1,iron_nugget=21,lodestone=2
+1.21.11	1058	ruined_portal	0	-544	-2	70	-537	ruined_portal	1369184143734951620	clock=1,fire_charge=1,flint=1,golden_pickaxe[efficiency 5]=1,obsidian=2
+1.21.11	1058	ruined_portal	0	80	6	48	78	ruined_portal	782172004807486554	flint=2,gold_nugget=22,golden_hoe[vanishing_curse 1]=1,golden_horse_armor=1,golden_shovel[unbreaking 1]=1,lodestone=1
+1.21.11	1058	shipwreck	-80	0	-69	42	15	shipwreck_supply	-8011614307360380898	bamboo=3,carrot=8,coal=6,leather_boots[feather_falling 3]=1,moss_block=2,paper=5,rotten_flesh=18,wheat=13
+1.21.11	8675309	ruined_portal	-496	-528	-490	72	-530	ruined_portal	6591332560986737226	glistering_melon_slice=4,golden_boots[mending 1]=1,golden_chestplate[protection 3]=1,golden_helmet[binding_curse 1]=1,iron_nugget=10
+1.21.11	8675309	ruined_portal	-416	368	-408	126	374	ruined_portal	-3591976353254343695	fire_charge=2,flint_and_steel=1,gold_ingot=7,golden_boots[frost_walker 1]=1,golden_helmet[unbreaking 3]=1,iron_nugget=12,lodestone=1,obsidian=2
+1.21.11	8675309	ruined_portal	144	-544	153	56	-543	ruined_portal	579699858164685552	fire_charge=1,golden_hoe[vanishing_curse 1]=1,iron_nugget=26,lodestone=1,obsidian=4
+1.21.11	8675309	ruined_portal	240	240	243	57	242	ruined_portal	6938844636835329629	flint=3,gold_ingot=5,golden_pickaxe[vanishing_curse 1]=1,golden_sword[mending 1]=1,iron_nugget=24,lodestone=2
+1.21.11	8675309	shipwreck	272	-240	267	40	-226	shipwreck_treasure	2671829988788974006	emerald=5,gold_nugget=8,iron_ingot=5,iron_nugget=23
+1.21.11	8675309	shipwreck	272	-240	272	41	-223	shipwreck_map	-8110170791323812388	feather=6,filled_map=1,paper=5
+1.21.11	8675309	shipwreck	272	-240	283	41	-224	shipwreck_supply	-918040599805910725	coal=3,leather_chestplate[unbreaking 3]=1,moss_block=2,pumpkin=3,suspicious_stew=2,wheat=9
+1.21.11	8675309	shipwreck	304	160	301	50	173	shipwreck_map	6797389699927366794	feather=2,filled_map=1,paper=3
+1.21.11	8675309	shipwreck	304	160	306	49	176	shipwreck_treasure	3859947491620688008	emerald=4,gold_ingot=4,iron_ingot=16,iron_nugget=6,lapis_lazuli=10
+1.21.11	123456789	ruined_portal	-608	384	-608	89	388	ruined_portal	-395700931263183211	fire_charge=1,flint=4,flint_and_steel=1,golden_chestplate[thorns 1]=1,golden_hoe[unbreaking 3]=1,iron_nugget=10,lodestone=2,obsidian=2
+1.21.11	123456789	ruined_portal	-560	-272	-554	89	-268	ruined_portal	-1331126350246027121	flint=3,gold_nugget=5,golden_apple=1,golden_axe[vanishing_curse 1]=1,golden_helmet[unbreaking 3]=1,golden_pickaxe[efficiency 1]=1,golden_shovel[vanishing_curse 1]=1,obsidian=1
+1.21.11	123456789	ruined_portal	304	-480	305	63	-467	ruined_portal	-620683254677258719	flint_and_steel=1,golden_boots[blast_protection 4]=1,golden_hoe[fortune 3]=1,golden_pickaxe[mending 1]=1,golden_sword[smite 5]=1,light_weighted_pressure_plate=1,lodestone=2
+1.21.11	123456789	ruined_portal	384	336	389	-26	338	ruined_portal	7930998938581866957	flint_and_steel=1,golden_axe[fortune 1]=1,golden_chestplate[mending 1]=1,golden_sword[mending 1]=1,lodestone=2
+1.21.11	2712756397743866543	ruined_portal	-608	-448	-609	76	-444	ruined_portal	-85568919549163335	fire_charge=1,flint=2,golden_boots[projectile_protection 3]=1,golden_helmet[thorns 2]=1,golden_pickaxe[efficiency 5]=1,iron_nugget=10,lodestone=1
+1.21.11	2712756397743866543	ruined_portal	-592	16	-584	-1	22	ruined_portal	565560450841758138	fire_charge=1,flint_and_steel=1,gold_nugget=19,golden_boots[feather_falling 3]=1,golden_shovel[vanishing_curse 1]=1,lodestone=1
+1.21.11	2712756397743866543	ruined_portal	16	96	18	48	104	ruined_portal	-1305526134112769822	flint=11,flint_and_steel=2,gold_ingot=8,light_weighted_pressure_plate=1
+1.21.11	2712756397743866543	ruined_portal	192	-592	199	98	-579	ruined_portal	-4290705828661985157	fire_charge=1,gold_nugget=4,golden_leggings[unbreaking 2]=1,iron_nugget=10,lodestone=1,obsidian=1
+1.21.11	2712756397743866543	shipwreck	176	192	173	50	207	shipwreck_supply	-8920733827958868978	carrot=6,leather_chestplate[unbreaking 2]=1,leather_helmet[aqua_affinity 1]=1,wheat=14

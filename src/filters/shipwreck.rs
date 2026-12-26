@@ -155,10 +155,11 @@ pub fn shipwreck_loot_1_21(
     seed: i64,
     info: &mut SeedInfo,
     required: &ShipLootRequirements,
+    mc_version: i32,
     overworld: &Generator,
 ) -> bool {
     info.shipwrecks.retain(|&pos| {
-        let chests = loot::shipwreck_chests(seed, pos, overworld);
+        let chests = loot::shipwreck_chests(seed, pos, mc_version, overworld);
         let has = |item| loot::count(&chests, item);
         !chests.is_empty()
             && has("iron_ingot") + has("iron_nugget") / 9 >= required.iron

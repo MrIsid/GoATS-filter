@@ -815,8 +815,8 @@ impl MapView {
         let mut overworld = Generator::new(self.mc_version);
         overworld.apply_overworld(self.seed);
         let chests = match marker.kind {
-            Kind::Shipwreck => loot::shipwreck_chests(self.seed, marker.pos, &overworld),
-            Kind::DesertPyramid => loot::desert_pyramid_chests(self.seed, marker.pos),
+            Kind::Shipwreck => loot::shipwreck_chests(self.seed, marker.pos, self.mc_version, &overworld),
+            Kind::DesertPyramid => loot::desert_pyramid_chests(self.seed, marker.pos, self.mc_version),
             _ => loot::ruined_portal_chest(self.seed, marker.pos, self.mc_version, &overworld)
                 .into_iter()
                 .collect(),
@@ -916,8 +916,12 @@ impl MapView {
                             }
                         });
                     ui.horizontal_wrapped(|ui| {
-                        ui.weak("As in Minecraft 1.21 to 1.21.4.")
-                            .on_hover_text("Later releases changed these loot tables.");
+                        if self.mc_version >= mc::MC_1_21_11 {
+                            ui.weak("As in Minecraft 1.21.11.");
+                        } else {
+                            ui.weak("As in Minecraft 1.21 to 1.21.4.")
+                                .on_hover_text("Later releases changed these loot tables: pick 1.21.11 for them.");
+                        }
                         if marker.kind == Kind::RuinedPortal {
                             ui.weak("Likely contents (hover for why).").on_hover_text(
                                 "The game has a portal type per group of biomes. GoATS takes the type from the \

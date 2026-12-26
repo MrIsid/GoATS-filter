@@ -12,7 +12,7 @@ mod workspace;
 
 use eframe::egui;
 use goats::cubiomes::Pos;
-use goats::filter::{version_number, Filter, SeedInfo};
+use goats::filter::{version_name, version_number, Filter, SeedInfo};
 use goats::search::{self, Control};
 use map::MapView;
 use workspace::{Collection, Entry, Saved, SavedRun, SavedSeed};
@@ -24,7 +24,7 @@ const COLLECTIONS_KEY: &str = "collections";
 /// The ending of workspace files.
 const EXTENSION: &str = "goats";
 const FIRST_VERSION: i64 = 7;
-const LAST_VERSION: i64 = 21;
+const LAST_VERSION: i64 = 22;
 /// Results kept in the list; a search without a seed limit would otherwise grow without bound.
 const MAX_RESULTS: usize = 10_000;
 
@@ -708,7 +708,8 @@ impl Tab {
         ui.horizontal(|ui| {
             ui.label("Minecraft version");
             // Not a ComboBox: the bar of its list lies over the entries.
-            let button = ui.add(egui::Button::new(format!("1.{v}   \u{23F7}")).min_size(egui::vec2(96.0, 0.0)));
+            let button =
+                ui.add(egui::Button::new(format!("{}   \u{23F7}", version_name(v))).min_size(egui::vec2(96.0, 0.0)));
             let popup = ui.make_persistent_id("minecraft_version");
             if button.clicked() {
                 ui.memory_mut(|memory| memory.toggle_popup(popup));
@@ -725,7 +726,7 @@ impl Tab {
                 egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
                     // Newest first.
                     for version in (FIRST_VERSION..=LAST_VERSION).rev() {
-                        if menu_item(ui, self.version == version, &format!("1.{version}")).clicked() {
+                        if menu_item(ui, self.version == version, &version_name(version)).clicked() {
                             self.version = version;
                             ui.memory_mut(|memory| memory.close_popup());
                         }
@@ -734,7 +735,12 @@ impl Tab {
             });
         });
         if v == 21 {
-            ui.small("1.21 uses the rules of 1.21.2 and later. 26.x mostly follows them but is not fully verified.");
+            ui.small(
+                "1.21 uses the rules of 1.21.2 to 1.21.4. Later releases changed chest loot: pick 1.21.11 for them.",
+            );
+        }
+        if v == 22 {
+            ui.small("The world of 1.21.4 with the chest loot of 1.21.11. 26.x is not modelled yet.");
         }
         ui.horizontal(|ui| {
             ui.label("Seeds to find");
@@ -1984,7 +1990,7 @@ impl App {
                                         remove = Some(index);
                                     }
                                     ui.label(egui::RichText::new(format!("{:>20}", entry.seed)).monospace().strong());
-                                    ui.weak(format!("1.{}", entry.version));
+                                    ui.weak(version_name(entry.version));
                                     ui.add(
                                         egui::TextEdit::singleline(&mut entry.note)
                                             .hint_text("note")
