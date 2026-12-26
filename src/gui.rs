@@ -47,6 +47,8 @@ pub struct App {
     message: String,
     run: Option<Run>,
     map: Option<MapView>,
+    /// False while the map panel slides shut.
+    map_open: bool,
 }
 
 /// The form's starting values: the defaults of config.py, with every filter switched off.
@@ -392,6 +394,122 @@ fn describe(info: &SeedInfo, filter: &Filter) -> String {
     parts.join("   ")
 }
 
+const ACCENT: egui::Color32 = egui::Color32::from_rgb(52, 211, 153);
+const DANGER: egui::Color32 = egui::Color32::from_rgb(244, 91, 105);
+const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(14, 16, 21);
+const CARD: egui::Color32 = egui::Color32::from_rgb(25, 28, 36);
+const CONTROL: egui::Color32 = egui::Color32::from_rgb(40, 45, 57);
+
+/// The window's look: dark, rounded, one accent colour, short animations.
+fn apply_theme(ctx: &egui::Context) {
+    use egui::{Color32, CornerRadius, FontId, Stroke, TextStyle};
+    let mut style = (*ctx.style()).clone();
+    style.text_styles = [
+        (TextStyle::Heading, FontId::proportional(21.0)),
+        (TextStyle::Body, FontId::proportional(15.0)),
+        (TextStyle::Button, FontId::proportional(15.0)),
+        (TextStyle::Monospace, FontId::monospace(14.0)),
+        (TextStyle::Small, FontId::proportional(12.0)),
+    ]
+    .into();
+    style.spacing.item_spacing = egui::vec2(10.0, 8.0);
+    style.spacing.button_padding = egui::vec2(12.0, 5.0);
+    style.spacing.interact_size.y = 28.0;
+    style.animation_time = 0.2;
+
+    let v = &mut style.visuals;
+    *v = egui::Visuals::dark();
+    v.panel_fill = BACKGROUND;
+    v.window_fill = CARD;
+    v.extreme_bg_color = Color32::from_rgb(9, 10, 13);
+    v.selection.bg_fill = ACCENT.gamma_multiply(0.3);
+    v.selection.stroke = Stroke::new(1.0_f32, ACCENT);
+    v.hyperlink_color = ACCENT;
+    v.window_corner_radius = CornerRadius::same(12);
+    v.menu_corner_radius = CornerRadius::same(10);
+    let text = Color32::from_rgb(214, 219, 230);
+    for (widget, fill, outline) in [
+        (&mut v.widgets.noninteractive, CARD, Color32::from_rgb(38, 42, 53)),
+        (&mut v.widgets.inactive, CONTROL, Color32::from_rgb(64, 71, 88)),
+        (
+            &mut v.widgets.hovered,
+            Color32::from_rgb(52, 59, 75),
+            ACCENT.gamma_multiply(0.7),
+        ),
+        (&mut v.widgets.active, Color32::from_rgb(62, 70, 89), ACCENT),
+        (&mut v.widgets.open, CONTROL, ACCENT.gamma_multiply(0.7)),
+    ] {
+        widget.corner_radius = CornerRadius::same(8);
+        widget.bg_fill = fill;
+        widget.weak_bg_fill = fill;
+        widget.bg_stroke = Stroke::new(1.0_f32, outline);
+        widget.fg_stroke = Stroke::new(1.0_f32, text);
+        widget.expansion = 0.0;
+    }
+    v.widgets.noninteractive.fg_stroke.color = Color32::from_rgb(170, 177, 192);
+    ctx.set_style(style);
+}
+
+fn card() -> egui::Frame {
+    egui::Frame::new()
+        .fill(CARD)
+        .corner_radius(10)
+        .inner_margin(egui::Margin::symmetric(12, 8))
+}
+
+/// A sliding on/off switch.
+fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
+    let size = egui::vec2(36.0, 20.0);
+    let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
+    if response.clicked() {
+        *on = !*on;
+        response.mark_changed();
+    }
+    if ui.is_rect_visible(rect) {
+        let how_on = ui.ctx().animate_bool_responsive(response.id, *on);
+        let enabled = ui.is_enabled();
+        let track = if enabled {
+            CONTROL.lerp_to_gamma(ACCENT, how_on)
+        } else {
+            CONTROL.gamma_multiply(0.5)
+        };
+        let radius = rect.height() / 2.0;
+        ui.painter().rect_filled(rect, radius, track);
+        let x = egui::lerp((rect.left() + radius)..=(rect.right() - radius), how_on);
+        let knob = if enabled {
+            egui::Color32::WHITE
+        } else {
+            egui::Color32::GRAY
+        };
+        let grow = if response.hovered() { 1.0 } else { 0.0 };
+        ui.painter()
+            .circle_filled(egui::pos2(x, rect.center().y), radius - 3.0 + grow, knob);
+    }
+    response
+}
+
+/// A large rounded button in a solid colour.
+fn primary_button(ui: &mut egui::Ui, text: &str, color: egui::Color32) -> egui::Response {
+    ui.add(
+        egui::Button::new(egui::RichText::new(text).strong().color(BACKGROUND))
+            .fill(color)
+            .corner_radius(18)
+            .min_size(egui::vec2(150.0, 36.0)),
+    )
+}
+
+/// One figure of the running search, with its caption.
+fn stat(ui: &mut egui::Ui, caption: &str, value: String) {
+    card().show(ui, |ui| {
+        ui.vertical(|ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.label(egui::RichText::new(caption).small().weak());
+            ui.label(egui::RichText::new(value).strong().size(17.0));
+        });
+    });
+}
+
 fn number(ui: &mut egui::Ui, label: &str, value: &mut i32, range: std::ops::RangeInclusive<i32>) {
     ui.horizontal(|ui| {
         ui.add(egui::DragValue::new(value).range(range).clamp_existing_to_range(false));
@@ -426,11 +544,15 @@ fn quadrants(ui: &mut egui::Ui, mask: &mut i32) {
 
 fn loot(ui: &mut egui::Ui, items: &mut [(&str, &mut i32, i32)]) {
     ui.label("Minimum loot:");
-    ui.horizontal_wrapped(|ui| {
-        for (label, value, max) in items.iter_mut() {
-            ui.add(egui::DragValue::new(*value).range(0..=*max));
-            ui.label(*label);
-            ui.add_space(6.0);
+    egui::Grid::new(ui.id().with("loot")).num_columns(3).show(ui, |ui| {
+        for (i, (label, value, max)) in items.iter_mut().enumerate() {
+            ui.horizontal(|ui| {
+                ui.add(egui::DragValue::new(*value).range(0..=*max));
+                ui.label(*label);
+            });
+            if i % 3 == 2 {
+                ui.end_row();
+            }
         }
     });
 }
@@ -458,21 +580,45 @@ fn section(
     let first = first_version(title);
     if version < first {
         *enabled = false;
-        ui.add_enabled(false, egui::Checkbox::new(enabled, title))
-            .on_disabled_hover_text(format!("Needs Minecraft 1.{first} or later."));
+        card()
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.add_enabled_ui(false, |ui| {
+                    ui.horizontal(|ui| {
+                        toggle(ui, &mut false);
+                        ui.label(title);
+                    });
+                });
+            })
+            .response
+            .on_hover_text(format!("Needs Minecraft 1.{first} or later."));
         return;
     }
-    ui.checkbox(enabled, egui::RichText::new(title).strong())
-        .on_hover_text(hint);
-    if *enabled {
-        ui.indent(title, body);
-        ui.add_space(4.0);
-    }
+    let how_open = ui.ctx().animate_bool(ui.id().with(title), *enabled);
+    let outline = egui::Stroke::new(1.0_f32, ACCENT.gamma_multiply(0.6 * how_open));
+    card().stroke(outline).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            toggle(ui, enabled).on_hover_text(hint);
+            let name = ui.add(egui::Label::new(egui::RichText::new(title).strong()).sense(egui::Sense::click()));
+            if name.on_hover_text(hint).clicked() {
+                *enabled = !*enabled;
+            }
+        });
+        // The settings fade in and out with the switch.
+        if how_open > 0.0 {
+            ui.scope(|ui| {
+                ui.set_opacity(how_open);
+                ui.add_enabled_ui(*enabled, body);
+            });
+        }
+    });
 }
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        apply_theme(&cc.egui_ctx);
         let mut app = App {
             filter: default_filter(),
             version: LAST_VERSION,
@@ -482,6 +628,7 @@ impl App {
             message: String::new(),
             run: None,
             map: None,
+            map_open: false,
         };
         if let Some(storage) = cc.storage {
             if let Some(code) = storage.get_string(CODE_KEY) {
@@ -582,7 +729,8 @@ impl App {
             let mut seeds = f.seed_requirement.min(1_000_000) as u32;
             ui.add_enabled(!self.unlimited, egui::DragValue::new(&mut seeds).range(1..=1_000_000));
             f.seed_requirement = seeds as u64;
-            ui.checkbox(&mut self.unlimited, "until stopped");
+            toggle(ui, &mut self.unlimited);
+            ui.label("until stopped");
         });
         ui.horizontal(|ui| {
             ui.label("Threads");
@@ -848,15 +996,15 @@ impl App {
         let running = self.running();
         let ctx = ui.ctx().clone();
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if running {
-                if ui.button("Stop").clicked() {
+                if primary_button(ui, "\u{23F9}  Stop", DANGER).clicked() {
                     if let Some(run) = &self.run {
                         run.shared.control.stop.store(true, Ordering::Relaxed);
                     }
                 }
                 ui.spinner();
-            } else if ui.button(egui::RichText::new("Start search").strong()).clicked() {
+            } else if primary_button(ui, "\u{25B6}  Start search", ACCENT).clicked() {
                 self.start(&ctx);
             }
             if let Some(run) = &mut self.run {
@@ -866,11 +1014,14 @@ impl App {
                 let elapsed = run.elapsed.unwrap_or_else(|| run.started.elapsed()).as_secs_f64();
                 let checked = run.shared.control.checked.load(Ordering::Relaxed);
                 let found = run.shared.results.lock().unwrap().len();
-                ui.label(format!(
-                    "{found} found   {:.1} million checked   {:.1} million per second   {elapsed:.1} s",
-                    checked as f64 / 1e6,
-                    checked as f64 / 1e6 / elapsed.max(0.001),
-                ));
+                stat(ui, "Found", found.to_string());
+                stat(ui, "Checked", format!("{:.1} M", checked as f64 / 1e6));
+                stat(
+                    ui,
+                    "Speed",
+                    format!("{:.1} M/s", checked as f64 / 1e6 / elapsed.max(0.001)),
+                );
+                stat(ui, "Time", format!("{elapsed:.1} s"));
             }
         });
         if !self.message.is_empty() {
@@ -926,26 +1077,38 @@ impl App {
                 ctx.copy_text(all.join("\n"));
             }
         });
-        let row_height = ui.text_style_height(&egui::TextStyle::Body) + 6.0;
+        let row_height = ui.spacing().interact_size.y + 8.0;
+        let shown_seed = self.map.as_ref().filter(|_| self.map_open).map(|m| m.seed);
         egui::ScrollArea::both()
             .auto_shrink(false)
             .show_rows(ui, row_height, results.len(), |ui, rows| {
                 for found in &results[rows] {
-                    ui.horizontal(|ui| {
-                        if ui.small_button("Copy").clicked() {
-                            ctx.copy_text(found.seed.to_string());
-                        }
-                        if ui.small_button("Map").clicked() {
-                            open_map = Some(MapView::new(found.seed, &found.info, &run.filter));
-                        }
-                        ui.monospace(format!("{:>20}", found.seed));
-                        ui.label(&found.details);
-                    });
+                    let outline = if shown_seed == Some(found.seed) {
+                        ACCENT
+                    } else {
+                        egui::Color32::TRANSPARENT
+                    };
+                    card()
+                        .inner_margin(egui::Margin::symmetric(8, 4))
+                        .stroke(egui::Stroke::new(1.0_f32, outline))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                if ui.button("Copy").on_hover_text("Copy this seed").clicked() {
+                                    ctx.copy_text(found.seed.to_string());
+                                }
+                                if ui.button("Map").on_hover_text("Show the biome map").clicked() {
+                                    open_map = Some(MapView::new(found.seed, &found.info, &run.filter));
+                                }
+                                ui.label(egui::RichText::new(format!("{:>20}", found.seed)).monospace().strong());
+                                ui.label(&found.details);
+                            });
+                        });
                 }
             });
         drop(results);
         if open_map.is_some() {
             self.map = open_map;
+            self.map_open = true;
         }
     }
 }
@@ -953,6 +1116,27 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let running = self.running();
+        egui::TopBottomPanel::top("title")
+            .frame(
+                egui::Frame::new()
+                    .fill(CARD)
+                    .inner_margin(egui::Margin::symmetric(16, 10)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("GoATS").size(24.0).strong().color(ACCENT));
+                    ui.label(egui::RichText::new("Minecraft seed finder").weak());
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let zoom = ctx.zoom_factor();
+                        if ui.button("A+").on_hover_text("Larger text").clicked() {
+                            ctx.set_zoom_factor((zoom + 0.1).min(3.0));
+                        }
+                        if ui.button("A\u{2212}").on_hover_text("Smaller text").clicked() {
+                            ctx.set_zoom_factor((zoom - 0.1).max(0.5));
+                        }
+                    });
+                });
+            });
         egui::SidePanel::left("filters")
             .resizable(true)
             .default_width(430.0)
@@ -967,13 +1151,14 @@ impl eframe::App for App {
                 });
             });
         if let Some(map) = &mut self.map {
-            let mut open = true;
+            let mut open = self.map_open;
+            // Leave room for the search controls and the seed list.
+            let max_width = (ctx.available_rect().width() - 260.0).max(160.0);
             egui::SidePanel::right("map")
                 .resizable(true)
-                .default_width(420.0)
-                // Leave room for the search controls and the seed list.
-                .max_width((ctx.available_rect().width() - 260.0).max(160.0))
-                .show(ctx, |ui| {
+                .default_width(460.0)
+                .max_width(max_width)
+                .show_animated(ctx, self.map_open, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         ui.heading("Map");
                         ui.monospace(map.seed.to_string());
@@ -983,9 +1168,7 @@ impl eframe::App for App {
                     });
                     map.ui(ui);
                 });
-            if !open {
-                self.map = None;
-            }
+            self.map_open = open;
         }
         egui::CentralPanel::default().show(ctx, |ui| self.results_ui(ui));
         if running {
@@ -1012,7 +1195,7 @@ impl Drop for App {
 pub fn run() -> Result<(), String> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1100.0, 760.0])
+            .with_inner_size([1280.0, 860.0])
             .with_min_inner_size([700.0, 400.0]),
         ..Default::default()
     };
