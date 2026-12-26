@@ -320,7 +320,7 @@ impl MapView {
                 .markers()
                 .iter()
                 .map(|m| (to_screen(m.pos).distance(pointer), m))
-                .filter(|(distance, _)| *distance < 8.0)
+                .filter(|(distance, m)| *distance < 8.0 && rect.contains(to_screen(m.pos)))
                 .min_by(|a, b| a.0.total_cmp(&b.0));
             // Over a marker, describe the structure's own position rather than the pointer's.
             let (x, z) = match nearest {
