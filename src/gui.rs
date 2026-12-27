@@ -10,6 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 mod icons;
 mod map;
 mod shell;
+mod sizes;
 mod workspace;
 
 use eframe::egui;
@@ -18,6 +19,7 @@ use goats::filter::{version_name, version_number, Filter, SeedInfo};
 use goats::search::{self, Control};
 use map::MapView;
 use shell::{group, section, Help, Look, Palette, Prompt, Question};
+use sizes::{amount, is_touch, Screen, Size};
 use workspace::{Collection, Entry, Saved, SavedRun, SavedSeed};
 
 const CODE_KEY: &str = "filter_code";
@@ -96,6 +98,8 @@ struct Tab {
     map_open: bool,
     /// Set by a new search: the first seed it finds opens on the map, if no map was opened before.
     show_first: bool,
+    /// Set when a seed was opened on purpose, until the window has turned to the map.
+    opened: bool,
 }
 
 /// What the open file dialog is for.
@@ -115,6 +119,14 @@ pub struct App {
     collections_open: bool,
     filters_open: bool,
     seeds_open: bool,
+    size: Size,
+    /// Whether controls are sized for fingers, and whether a finger has been seen.
+    large_controls: bool,
+    touched: bool,
+    /// The filters over the map, in a window of medium width.
+    drawer_open: bool,
+    /// The one part of the window a narrow window shows.
+    screen: Screen,
     /// The text of the field that narrows the filter list.
     filter_query: String,
     /// Workspace files opened or saved lately, newest first.
@@ -274,7 +286,8 @@ const TEXT: egui::Color32 = egui::Color32::from_rgb(200, 200, 206);
 const BRIGHT: egui::Color32 = egui::Color32::from_rgb(236, 236, 240);
 
 /// The window's look: neutral greys, one accent colour, short animations.
-fn apply_theme(ctx: &egui::Context) {
+/// "touch" makes everything large enough for a finger.
+fn apply_theme(ctx: &egui::Context, touch: bool) {
     use egui::{Color32, CornerRadius, FontId, Stroke, TextStyle};
     let mut style = (*ctx.style()).clone();
     style.text_styles = [
@@ -291,6 +304,16 @@ fn apply_theme(ctx: &egui::Context) {
     style.spacing.window_margin = egui::Margin::same(16);
     style.spacing.menu_margin = egui::Margin::same(5);
     style.animation_time = 0.12;
+    if touch {
+        style.text_styles.insert(TextStyle::Body, FontId::proportional(16.0));
+        style.text_styles.insert(TextStyle::Button, FontId::proportional(16.0));
+        style.text_styles.insert(TextStyle::Monospace, FontId::monospace(15.0));
+        style.text_styles.insert(TextStyle::Small, FontId::proportional(13.0));
+        style.spacing.button_padding = egui::vec2(12.0, 6.0);
+        style.spacing.interact_size = egui::vec2(44.0, 44.0);
+        style.spacing.icon_width = 22.0;
+        style.spacing.icon_width_inner = 14.0;
+    }
 
     let v = &mut style.visuals;
     *v = egui::Visuals::dark();
@@ -336,7 +359,11 @@ fn card() -> egui::Frame {
 
 /// A sliding on/off switch.
 fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
-    let size = egui::vec2(28.0, 16.0);
+    let size = if is_touch(ui) {
+        egui::vec2(44.0, 26.0)
+    } else {
+        egui::vec2(28.0, 16.0)
+    };
     let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
     if response.clicked() {
         *on = !*on;
@@ -429,7 +456,10 @@ fn short_time(seconds: f64) -> String {
 
 /// The one coloured button of a panel, as wide as the panel.
 fn primary_button(ui: &mut egui::Ui, text: &str, color: egui::Color32) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), ui.spacing().interact_size.y.max(32.0)),
+        egui::Sense::click(),
+    );
     let hover = ui.ctx().animate_bool_responsive(response.id, response.hovered());
     let color = ui
         .ctx()
@@ -457,7 +487,7 @@ fn number(ui: &mut egui::Ui, label: &str, value: &mut i32, range: std::ops::Rang
     ui.horizontal(|ui| {
         ui.label(label);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add(egui::DragValue::new(value).range(range).clamp_existing_to_range(false));
+            amount(ui, value, range);
         });
     });
 }
@@ -491,6 +521,12 @@ fn loot(ui: &mut egui::Ui, items: &mut [(&str, &mut i32, i32)]) {
     ui.label("Minimum loot");
     // Each filter's grid needs its own id, or they overwrite each other's column widths.
     let id = ui.id().with(("loot", items.first().map(|item| &*item.1 as *const i32)));
+    if is_touch(ui) {
+        for (label, value, max) in items.iter_mut() {
+            number(ui, label, value, 0..=*max);
+        }
+        return;
+    }
     egui::Grid::new(id).num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
         for (i, (label, value, max)) in items.iter_mut().enumerate() {
             ui.horizontal(|ui| {
@@ -765,8 +801,8 @@ impl Tab {
                 ui.horizontal(|ui| {
                     ui.label("Treasures, from and to");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add(egui::DragValue::new(&mut f.bt_maximum).range(1..=8));
-                        ui.add(egui::DragValue::new(&mut f.bt_minimum).range(1..=8));
+                        amount(ui, &mut f.bt_maximum, 1..=8);
+                        amount(ui, &mut f.bt_minimum, 1..=8);
                     });
                 });
                 f.bt_exclude_range = f.bt_exclude_range.max(f.bt_range);
@@ -1109,6 +1145,7 @@ impl Tab {
             map: None,
             map_open: false,
             show_first: false,
+            opened: false,
         };
         // A fresh workspace has nothing worth saving.
         tab.saved = Some(tab.fingerprint());
@@ -1138,6 +1175,7 @@ impl Tab {
         if let Some(map) = map {
             self.map = Some(map);
             self.map_open = true;
+            self.opened = true;
         }
     }
 
@@ -1229,6 +1267,8 @@ enum Action {
     Ask(Question),
     Palette,
     GoTo(i64),
+    Show(Screen),
+    TextSize(f32),
     CopyCode,
     CopySeeds,
     ResetFilters,
@@ -1250,7 +1290,7 @@ enum CollectionAction {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-        apply_theme(&cc.egui_ctx);
+        apply_theme(&cc.egui_ctx, false);
         let mut app = App {
             tabs: Vec::new(),
             active: 0,
@@ -1259,6 +1299,11 @@ impl App {
             collections_open: false,
             filters_open: true,
             seeds_open: true,
+            size: Size::Wide,
+            large_controls: false,
+            touched: false,
+            drawer_open: false,
+            screen: Screen::Filters,
             filter_query: String::new(),
             recent: Vec::new(),
             prompt: None,
@@ -1481,6 +1526,9 @@ impl App {
     fn act(&mut self, action: Action) {
         match action {
             Action::New => self.new_tab(),
+            Action::Show(screen) => self.screen = screen,
+            Action::TextSize(size) => self.ctx.set_zoom_factor(size),
+            Action::ToggleMap if self.size == Size::Narrow => self.screen = Screen::Map,
             Action::ToggleMap => {
                 let ctx = self.ctx.clone();
                 self.tabs[self.active].toggle_map(&ctx);
@@ -1510,8 +1558,11 @@ impl App {
                     tab.start(&ctx, self.threads);
                     tab.show_first = tab.message.is_empty();
                     // A problem with the filters is shown in their panel.
-                    self.filters_open |= !tab.message.is_empty();
-                    self.seeds_open |= tab.message.is_empty();
+                    let started = tab.message.is_empty();
+                    self.filters_open |= !started;
+                    self.seeds_open |= started;
+                    self.drawer_open = !started && self.size == Size::Medium;
+                    self.screen = if started { Screen::Seeds } else { Screen::Filters };
                 }
             }
             Action::Stop => {
@@ -1535,7 +1586,12 @@ impl App {
             },
             Action::CopySeeds => self.ctx.copy_text(self.tabs[self.active].seeds_text(false)),
             Action::ResetFilters => self.tabs[self.active].filter = default_filter(),
-            Action::ToggleFilters => self.filters_open = !self.filters_open,
+            Action::ToggleFilters => match self.size {
+                Size::Wide => self.filters_open = !self.filters_open,
+                Size::Medium => self.drawer_open = !self.drawer_open,
+                Size::Narrow => self.screen = self.screen.toggled(Screen::Filters),
+            },
+            Action::ToggleSeeds if self.size == Size::Narrow => self.screen = self.screen.toggled(Screen::Seeds),
             Action::ToggleSeeds => self.seeds_open = !self.seeds_open,
             Action::Help(help) => self.help = Some(help),
             Action::ExportSeeds => {
@@ -1662,7 +1718,8 @@ impl App {
         let mut action = None;
         egui::Window::new("\u{2605} Collections")
             .open(&mut open)
-            .default_size([640.0, 420.0])
+            .default_size([640.0_f32.min(ctx.screen_rect().width() - 24.0), 420.0])
+            .max_width(ctx.screen_rect().width() - 24.0)
             .show(ctx, |ui| {
                 if self.collections.is_empty() {
                     ui.weak("Keep seeds here with the star next to a found seed, or start an empty collection.");
@@ -1918,73 +1975,23 @@ impl eframe::App for App {
             || self.palette.is_some()
             || self.help.is_some();
         let mut action = if asking { None } else { self.shortcuts(ctx) };
-        let bar = |fill, x, y| {
-            egui::Frame::new()
-                .fill(fill)
-                .inner_margin(egui::Margin::symmetric(x, y))
-        };
-        egui::TopBottomPanel::top("menu")
-            .frame(bar(BAR, 10, 3))
-            .show_separator_line(false)
-            .show(ctx, |ui| action = self.menu_ui(ctx, ui).or(action));
-        egui::TopBottomPanel::top("tabs")
-            .frame(bar(BAR, 0, 0))
-            .show(ctx, |ui| action = self.tabs_ui(ui).or(action));
-        egui::TopBottomPanel::bottom("status")
-            .exact_height(24.0)
-            .frame(bar(BAR, 12, 0))
-            .show(ctx, |ui| self.tabs[self.active].status_ui(ui));
-
+        self.fit(ctx);
         let tab = &mut self.tabs[self.active];
         if tab.show_first {
             if tab.map.is_none() {
                 tab.toggle_map(ctx);
+                tab.opened = false;
             }
             tab.show_first = tab.map.is_none();
         }
-        let running = tab.running();
-        let query = &mut self.filter_query;
-        egui::SidePanel::left("filters")
-            .resizable(true)
-            .default_width(310.0)
-            .min_width(260.0)
-            // Leave room for the map.
-            .max_width((ctx.available_rect().width() - 320.0).max(260.0))
-            .frame(bar(CARD, 0, 0))
-            .show_animated(ctx, self.filters_open, |ui| {
-                bar(CARD, 12, 10).show(ui, |ui| action = tab.search_ui(ui).or(action));
-                ui.separator();
-                egui::Frame::new()
-                    .inner_margin(egui::Margin::symmetric(12, 4))
-                    .show(ui, |ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(query)
-                                .hint_text("Find a filter")
-                                .margin(egui::vec2(8.0, 4.0))
-                                .desired_width(f32::INFINITY),
-                        );
-                    });
-                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    ui.push_id(tab.id, |ui| {
-                        ui.add_enabled_ui(!running, |ui| tab.filters_ui(ui, query));
-                    });
-                    ui.add_space(12.0);
-                });
-            });
-        let collections = &mut self.collections;
-        egui::TopBottomPanel::bottom("seeds")
-            .resizable(true)
-            .default_height(210.0)
-            .min_height(90.0)
-            .max_height((ctx.available_rect().height() - 160.0).max(90.0))
-            .frame(bar(CARD, 12, 6))
-            .show_animated(ctx, self.seeds_open, |ui| {
-                action = tab.seeds_ui(ui, collections).or(action);
-                ui.allocate_space(ui.available_size());
-            });
-        egui::CentralPanel::default()
-            .frame(bar(BACKGROUND, 0, 0))
-            .show(ctx, |ui| action = self.center_ui(ctx, ui).or(action));
+        if std::mem::take(&mut tab.opened) {
+            self.screen = Screen::Map;
+        }
+        action = match self.size {
+            Size::Narrow => self.narrow_ui(ctx),
+            _ => self.panels_ui(ctx),
+        }
+        .or(action);
         action = self.palette_ui(ctx).or(action);
         if let Some(action) = action {
             self.act(action);
@@ -2022,7 +2029,7 @@ impl eframe::App for App {
         if let Some(notice) = &self.notice {
             let mut close = false;
             modal(ctx, "notice").show(ctx, |ui| {
-                ui.set_width(380.0);
+                ui.set_width(sizes::dialog_width(ctx, 380.0));
                 ui.label(notice);
                 ui.add_space(8.0);
                 close = ui.button("OK").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
@@ -2072,7 +2079,7 @@ fn options() -> eframe::NativeOptions {
     eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280.0, 860.0])
-            .with_min_inner_size([700.0, 400.0]),
+            .with_min_inner_size([320.0, 320.0]),
         ..Default::default()
     }
 }

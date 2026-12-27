@@ -557,7 +557,8 @@ impl MapView {
         list
     }
 
-    fn controls(&mut self, ui: &mut egui::Ui, lead: impl FnOnce(&mut egui::Ui)) {
+    /// "narrow" leaves out what then lies over the map.
+    fn controls(&mut self, ui: &mut egui::Ui, narrow: bool, lead: impl FnOnce(&mut egui::Ui)) {
         ui.horizontal_wrapped(|ui| {
             lead(ui);
             {
@@ -575,8 +576,11 @@ impl MapView {
                         self.center * 8.0
                     };
                 }
-                ui.separator();
             }
+            if narrow {
+                return;
+            }
+            ui.separator();
             if ui.button("−").on_hover_text("Zoom out").clicked() {
                 self.zoom_by(2.0);
             }
@@ -584,42 +588,78 @@ impl MapView {
                 self.zoom_by(0.5);
             }
             if ui.button("Spawn").on_hover_text("Go back to the world spawn").clicked() {
-                let spawn = self.spawn.unwrap_or_default();
-                let spawn = egui::vec2(spawn.x as f32, spawn.z as f32);
-                self.glide = egui::Vec2::ZERO;
-                self.flight = Some((if self.nether { spawn / 8.0 } else { spawn }, 2.0));
+                self.fly_to_spawn();
             }
-            let kinds: Vec<Kind> = Kind::ALL
-                .iter()
-                .copied()
-                .filter(|kind| {
-                    kind.exists(self.mc_version, self.nether)
-                        || self.found[usize::from(self.nether)].iter().any(|f| f.kind == *kind)
-                })
-                .collect();
-            ui.menu_button("Structures", |ui| {
-                ui.horizontal(|ui| {
-                    if ui.button("Show all").clicked() {
-                        self.hidden.clear();
-                    }
-                    if ui.button("Hide all").clicked() {
-                        self.hidden.extend(Kind::ALL);
-                    }
-                });
-                ui.separator();
-                for kind in kinds {
-                    let icon = egui::Image::new(self.icon(kind)).fit_to_exact_size(egui::vec2(16.0, 16.0));
-                    let shown = !self.hidden.contains(&kind);
-                    let button = egui::Button::image_and_text(icon, kind.name()).selected(shown);
-                    if ui.add(button).clicked() {
-                        if shown {
-                            self.hidden.insert(kind);
-                        } else {
-                            self.hidden.remove(&kind);
-                        }
-                    }
+            ui.menu_button("Structures", |ui| self.kinds_ui(ui));
+        });
+    }
+
+    fn fly_to_spawn(&mut self) {
+        let spawn = self.spawn.unwrap_or_default();
+        let spawn = egui::vec2(spawn.x as f32, spawn.z as f32);
+        self.glide = egui::Vec2::ZERO;
+        self.flight = Some((if self.nether { spawn / 8.0 } else { spawn }, 2.0));
+    }
+
+    /// The kinds of structures, to show or hide.
+    fn kinds_ui(&mut self, ui: &mut egui::Ui) {
+        let kinds: Vec<Kind> = Kind::ALL
+            .iter()
+            .copied()
+            .filter(|kind| {
+                kind.exists(self.mc_version, self.nether)
+                    || self.found[usize::from(self.nether)].iter().any(|f| f.kind == *kind)
+            })
+            .collect();
+        ui.horizontal(|ui| {
+            if ui.button("Show all").clicked() {
+                self.hidden.clear();
+            }
+            if ui.button("Hide all").clicked() {
+                self.hidden.extend(Kind::ALL);
+            }
+        });
+        ui.separator();
+        for kind in kinds {
+            let icon = egui::Image::new(self.icon(kind)).fit_to_exact_size(egui::vec2(16.0, 16.0));
+            let shown = !self.hidden.contains(&kind);
+            let button = egui::Button::image_and_text(icon, kind.name()).selected(shown);
+            if ui.add(button).clicked() {
+                if shown {
+                    self.hidden.insert(kind);
+                } else {
+                    self.hidden.remove(&kind);
                 }
-            });
+            }
+        }
+    }
+
+    /// The buttons over the right edge of a narrow map.
+    fn floating_ui(&mut self, ui: &mut egui::Ui, map: egui::Rect) {
+        let place = egui::Rect::from_min_max(egui::pos2(map.right() - 54.0, map.top() + 10.0), map.max);
+        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(place));
+        ui.spacing_mut().item_spacing.y = 6.0;
+        ui.spacing_mut().button_padding.x = 0.0;
+        let button = |text: &str| {
+            egui::Button::new(egui::RichText::new(text).size(20.0))
+                .fill(super::CARD)
+                .stroke(egui::Stroke::new(1.0_f32, super::LINE))
+                .min_size(egui::vec2(44.0, 44.0))
+        };
+        if ui.add(button("+")).clicked() {
+            self.zoom_by(0.5);
+        }
+        if ui.add(button("−")).clicked() {
+            self.zoom_by(2.0);
+        }
+        if ui.add(button("\u{2302}")).on_hover_text("World spawn").clicked() {
+            self.fly_to_spawn();
+        }
+        egui::menu::menu_custom_button(ui, button("\u{2630}"), |ui| {
+            let height = ui.ctx().screen_rect().height() * 0.6;
+            egui::ScrollArea::vertical()
+                .max_height(height)
+                .show(ui, |ui| self.kinds_ui(ui));
         });
     }
 
@@ -656,11 +696,11 @@ impl MapView {
     }
 
     /// The toolbar, which begins with "lead", and the map in the rest of the space.
-    pub fn ui(&mut self, ui: &mut egui::Ui, lead: impl FnOnce(&mut egui::Ui)) {
+    pub fn ui(&mut self, ui: &mut egui::Ui, narrow: bool, lead: impl FnOnce(&mut egui::Ui)) {
         self.receive();
         egui::Frame::new()
             .inner_margin(egui::Margin::symmetric(12, 5))
-            .show(ui, |ui| self.controls(ui, lead));
+            .show(ui, |ui| self.controls(ui, narrow, lead));
         ui.spacing_mut().item_spacing.y = 0.0;
 
         if self.selected.is_some_and(|marker| self.hidden.contains(&marker.kind)) {
@@ -867,7 +907,10 @@ impl MapView {
             self.under_pointer = under;
             ui.ctx().request_repaint();
         }
-        self.details(ui, rect);
+        if narrow {
+            self.floating_ui(ui, rect);
+        }
+        self.details(ui, rect, narrow);
     }
 
     /// What is known about the clicked marker.
@@ -896,8 +939,8 @@ impl MapView {
         }
     }
 
-    /// A card over the top right corner of the map.
-    fn details(&mut self, ui: &mut egui::Ui, map: egui::Rect) {
+    /// A card over the top right corner of the map, or a sheet along the bottom of a narrow one.
+    fn details(&mut self, ui: &mut egui::Ui, map: egui::Rect, narrow: bool) {
         let Some(marker) = self.selected else {
             self.details_rect = None;
             return;
@@ -915,20 +958,33 @@ impl MapView {
             // Clicks beside the buttons of the card must not reach the map.
             ui.interact(rect, ui.id().with("details"), egui::Sense::click_and_drag());
         }
-        let width = 340.0_f32.min(map.width() - 20.0);
-        let space = egui::Rect::from_min_max(
-            egui::pos2(map.right() - 10.0 - width, map.top() + 10.0),
-            map.right_bottom() - egui::vec2(10.0, 10.0),
-        );
+        let shown = (self.selected_at.elapsed().as_secs_f32() / 0.14).min(1.0);
+        let width = if narrow {
+            map.width()
+        } else {
+            340.0_f32.min(map.width() - 20.0)
+        };
+        let space = if narrow {
+            // Its height is known from the last frame; before that it waits below the edge.
+            let height = self.details_rect.map_or(0.0, |rect| rect.height());
+            let top = map.bottom() - height * egui::emath::easing::cubic_out(shown);
+            egui::Rect::from_min_size(egui::pos2(map.left(), top), egui::vec2(width, map.height()))
+        } else {
+            egui::Rect::from_min_max(
+                egui::pos2(map.right() - 10.0 - width, map.top() + 10.0),
+                map.right_bottom() - egui::vec2(10.0, 10.0),
+            )
+        };
         let ui = &mut ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(space)
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
         ui.set_clip_rect(map);
-        let shown = (self.selected_at.elapsed().as_secs_f32() / 0.12).min(1.0);
         if shown < 1.0 {
-            ui.set_opacity(shown);
+            if !narrow {
+                ui.set_opacity(shown);
+            }
             ui.ctx().request_repaint();
         }
         let card = super::shell::floating().show(ui, |ui| {
@@ -939,9 +995,9 @@ impl MapView {
                 ui.strong(marker.kind.name());
                 ui.monospace(format!("{x}, {z}"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    close = ui.small_button("\u{00D7}").on_hover_text("Close details").clicked();
+                    close = ui.button("\u{00D7}").on_hover_text("Close details").clicked();
                     let command = tp_command(self.mc_version, self.nether, x, z);
-                    if ui.small_button("Copy /tp").on_hover_text(&command).clicked() {
+                    if ui.button("Copy /tp").on_hover_text(&command).clicked() {
                         ui.ctx().copy_text(command);
                     }
                 });
@@ -1026,7 +1082,10 @@ impl MapView {
                 _ => {}
             }
         });
-        self.details_rect = Some(card.response.rect);
+        if self.details_rect.is_none_or(|rect| rect != card.response.rect) {
+            self.details_rect = Some(card.response.rect);
+            ui.ctx().request_repaint();
+        }
         if close {
             self.selected = None;
         }
