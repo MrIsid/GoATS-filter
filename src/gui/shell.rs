@@ -552,7 +552,7 @@ impl Tab {
         let mut open = None;
         let mut scroll_to = None;
         // The arrow keys walk through the list while nothing else uses the keyboard.
-        if ctx.memory(|memory| memory.focused().is_none()) {
+        if ctx.memory(|memory| memory.focused().is_none() && memory.top_modal_layer().is_none()) {
             let step = ctx.input(|input| {
                 i32::from(input.key_pressed(Key::ArrowDown)) - i32::from(input.key_pressed(Key::ArrowUp))
             });
@@ -1199,7 +1199,10 @@ impl App {
     pub(super) fn center_ui(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) -> Option<Action> {
         let tab = &mut self.tabs[self.active];
         if !tab.map_open || tab.map.is_none() {
-            return self.start_ui(ui);
+            return egui::ScrollArea::vertical()
+                .auto_shrink(false)
+                .show(ui, |ui| self.start_ui(ui))
+                .inner;
         }
         let mut inspect = None;
         let mut action = None;
