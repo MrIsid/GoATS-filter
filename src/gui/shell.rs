@@ -816,6 +816,9 @@ impl Tab {
             short_time(elapsed)
         );
         ui.label(RichText::new(figures).small().color(FAINT));
+        if let Some((name, time)) = self.time_left() {
+            ui.label(RichText::new(format!("{name} {time}")).small().color(FAINT));
+        }
         ui.add_space(4.0);
         let version = version_number(run.filter.mc_version).unwrap_or(LAST_VERSION);
         let results = run.shared.results.lock().unwrap();

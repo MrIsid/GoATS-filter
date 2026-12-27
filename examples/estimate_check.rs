@@ -108,6 +108,17 @@ fn main() {
                 },
             )
         }),
+        ("1.21 one treasure, 3 diamonds, no other within 16", {
+            let loot = BtLoot {
+                diamond: 3,
+                ..Default::default()
+            };
+            Filter {
+                bt_exclude_range: 16,
+                bt_maximum: 1,
+                ..treasure(village(on(v21), 3), 3, 1, loot)
+            }
+        }),
         ("1.21 three treasures", treasure(on(v21), 6, 3, BtLoot::default())),
         ("1.21 two treasures, 2 diamonds each", {
             treasure(

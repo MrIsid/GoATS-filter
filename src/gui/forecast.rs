@@ -145,7 +145,8 @@ impl Tab {
                 "Try a larger distance or fewer filters".to_owned(),
             ),
             Some(Estimate::Every { seconds, .. }) => {
-                let count = self.filter.seed_requirement;
+                // A search ends when it has as many seeds as are kept.
+                let count = self.filter.seed_requirement.min(MAX_RESULTS as u64);
                 let text = if self.unlimited || count == 1 {
                     format!("One seed in {}.", rough_time(seconds))
                 } else {
@@ -175,11 +176,10 @@ impl Tab {
         let found = run.shared.results.lock().unwrap().len();
         let each = time_per_find(estimated, run.started.elapsed().as_secs_f64(), found)?;
         let wanted = run.filter.seed_requirement;
-        // A search without a limit asks for more seeds than are ever kept.
-        if wanted > MAX_RESULTS as u64 {
+        if wanted >= u64::MAX - 1 {
             return Some(("Next seed in", rough_time(each)));
         }
-        let left = wanted.saturating_sub(found as u64) as f64;
+        let left = wanted.min(MAX_RESULTS as u64).saturating_sub(found as u64) as f64;
         Some(("Time left", rough_time(each * left)))
     }
 }

@@ -11,8 +11,8 @@
 //!
 //! The number of structure seeds per second is measured with the search itself.
 
-use crate::cubiomes::{mc, Pos};
-use crate::filter::{Filter, SeedInfo};
+use crate::cubiomes::{mc, structure, Generator, Pos};
+use crate::filter::{within_chunks, Filter, List, SeedInfo};
 use crate::filters::{desert_temple, ruined_portal, shipwreck};
 use crate::logic::{biome_filter, structure_filter, BiomeResult, Generators};
 use crate::rng::{JavaRng, MASK48};
@@ -222,6 +222,11 @@ fn tried(threads: usize, cancel: &AtomicBool, passes: impl Fn(i64) -> bool + Syn
 }
 
 impl Loot {
+    /// Whether no loot is asked for.
+    fn certain(&self) -> bool {
+        self.treasure == 1.0 && self.ship == 1.0 && self.temple == 1.0 && self.portal == 1.0
+    }
+
     /// Also returns the variance the sampled chances add, and whether each was seen at all.
     fn new(f: &Filter, threads: usize, cancel: &AtomicBool) -> (Self, f64, bool) {
         let v = f.mc_version;
@@ -292,9 +297,11 @@ impl Loot {
         (loot, variance, seen)
     }
 
-    /// The chance that enough of the structures of a seed have the loot.
-    fn of(&self, info: &SeedInfo, f: &Filter) -> f64 {
-        let any = |chance: f64, count: usize| 1.0 - (1.0 - chance).powi(count.max(1) as i32);
+    /// The chance that enough of the structures of a seed have the loot. "outer" treasures with the
+    /// loot are too far away to be wanted but count towards the maximum.
+    fn of(&self, info: &SeedInfo, outer: i32, f: &Filter) -> f64 {
+        // Written so that tiny chances are not rounded away.
+        let any = |chance: f64, count: usize| -(count.max(1) as f64 * (-chance).ln_1p()).exp_m1();
         let mut chance = self.portal;
         if self.ship < 1.0 {
             chance *= any(self.ship, info.shipwrecks.len());
@@ -303,19 +310,37 @@ impl Loot {
             chance *= any(self.temple, info.desert_temples.len());
         }
         if self.treasure < 1.0 {
-            let (n, p) = (info.buried_treasures.len() as i32, self.treasure);
-            let mut ways = 1.0;
+            let exactly = |n: i32, k: i32| {
+                let ways: f64 = (0..k).map(|i| f64::from(n - i) / f64::from(i + 1)).product();
+                ways * self.treasure.powi(k) * (1.0 - self.treasure).powi(n - k)
+            };
+            let near = info.buried_treasures.len() as i32;
             let mut total = 0.0;
-            for k in 0..=n {
-                if k >= f.bt_minimum && k <= f.bt_maximum {
-                    total += ways * p.powi(k) * (1.0 - p).powi(n - k);
-                }
-                ways *= f64::from(n - k) / f64::from(k + 1);
+            for k in f.bt_minimum.max(0)..=near.min(f.bt_maximum) {
+                let far: f64 = (0..=outer.min(f.bt_maximum - k)).map(|k| exactly(outer, k)).sum();
+                total += exactly(near, k) * far;
             }
             chance *= total;
         }
         chance
     }
+}
+
+/// Adds the positions that are not in the list yet.
+fn join<const N: usize>(list: &mut List<Pos, N>, more: &List<Pos, N>) {
+    for &pos in more.as_slice() {
+        if !list.as_slice().iter().any(|has| has.x == pos.x && has.z == pos.z) {
+            list.push(pos);
+        }
+    }
+}
+
+/// Treasures that generate outside the wanted range, for the seed the generator is set to.
+fn outer_treasures(info: &SeedInfo, f: &Filter, overworld: &mut Generator) -> i32 {
+    let far = info.buried_treasures.as_slice().iter();
+    far.filter(|&&pos| !within_chunks(pos, f.bt_range))
+        .filter(|&&pos| overworld.viable_structure_pos(structure::TREASURE, pos) != 0)
+        .count() as i32
 }
 
 /// Estimates how long the search takes per find on this many threads. Takes a few seconds itself.
@@ -356,23 +381,50 @@ pub fn estimate(filter: &Filter, threads: usize, cancel: &AtomicBool) -> Option<
                         lower48 = *seed;
                     }
                 }
-                let mut missed = 1.0;
+                // Before 1.18 a structure has the same loot in all world seeds of a structure seed.
+                let fixed_loot = filter.mc_version < mc::MC_1_18;
+                let limited = filter.buried_treasure && filter.check_bt_loot;
+                // The logarithm of the chance that no world seed so far is a find.
+                let mut missed = 0.0;
+                let mut built: Option<(SeedInfo, i32)> = None;
                 for _ in 0..=BIOME_FAIL_LIMIT {
                     let seed = lower48 | ((source.next() >> 48) << 48) as i64;
                     let mut result = info;
                     match biome_filter(seed, &mut result, &relaxed, &mut gens) {
                         BiomeResult::Pass => {
-                            missed *= 1.0 - loot.of(&result, filter);
-                            // Before 1.18 all world seeds of a structure seed have the same loot.
-                            if filter.mc_version < mc::MC_1_18 || missed < 1e-3 {
-                                break;
+                            let outer = if limited {
+                                outer_treasures(&info, filter, &mut gens.overworld)
+                            } else {
+                                0
+                            };
+                            if !fixed_loot {
+                                missed += (-loot.of(&result, outer, filter)).ln_1p();
+                                if missed < -7.0 {
+                                    break;
+                                }
+                                continue;
                             }
+                            // Another world seed only helps if it builds other structures.
+                            let Some((all, least)) = &mut built else {
+                                built = Some((result, outer));
+                                if loot.certain() {
+                                    break;
+                                }
+                                continue;
+                            };
+                            join(&mut all.buried_treasures, &result.buried_treasures);
+                            join(&mut all.shipwrecks, &result.shipwrecks);
+                            join(&mut all.desert_temples, &result.desert_temples);
+                            *least = outer.min(*least);
                         }
                         BiomeResult::Fail => {}
                         BiomeResult::FailStructureSeed => break,
                     }
                 }
-                let found: f64 = 1.0 - missed;
+                let found = match built {
+                    Some((all, outer)) => loot.of(&all, outer, filter),
+                    None => -f64::exp_m1(missed),
+                };
                 let mut sums = sums.lock().unwrap();
                 (sums.0, sums.1, sums.2) = (sums.0 + 1, sums.1 + found, sums.2 + found * found);
             }
@@ -428,4 +480,44 @@ pub fn estimate(filter: &Filter, threads: usize, cancel: &AtomicBool) -> Option<
     } else {
         Estimate::Over { seconds }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tiny_chances_are_kept() {
+        let loot = Loot {
+            treasure: 1.0,
+            ship: 1e-20,
+            temple: 1.0,
+            portal: 1.0,
+        };
+        let mut info = SeedInfo::default();
+        info.shipwrecks.push(Pos { x: 0, z: 0 });
+        info.shipwrecks.push(Pos { x: 160, z: 0 });
+        let chance = loot.of(&info, 0, &Filter::default());
+        assert!((chance / 2e-20 - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn far_treasures_count_towards_the_maximum() {
+        let loot = Loot {
+            treasure: 0.5,
+            ship: 1.0,
+            temple: 1.0,
+            portal: 1.0,
+        };
+        let f = Filter {
+            bt_minimum: 1,
+            bt_maximum: 1,
+            ..Default::default()
+        };
+        let mut info = SeedInfo::default();
+        info.buried_treasures.push(Pos { x: 9, z: 9 });
+        assert_eq!(loot.of(&info, 0, &f), 0.5);
+        // The two far ones must both lack the loot.
+        assert_eq!(loot.of(&info, 2, &f), 0.125);
+    }
 }
