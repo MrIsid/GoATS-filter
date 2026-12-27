@@ -31,6 +31,8 @@ pub struct Prompt {
 pub struct Palette {
     text: String,
     chosen: usize,
+    /// The row the list was last scrolled to; None when the list is new or has changed.
+    in_view: Option<usize>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1239,6 +1241,7 @@ impl App {
             );
             if edit.changed() {
                 palette.chosen = 0;
+                palette.in_view = None;
             }
             if edit.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
                 picked = list.get(palette.chosen).map(|(.., action)| *action);
@@ -1256,7 +1259,8 @@ impl App {
                         Sense::click(),
                     );
                     let chosen = index == palette.chosen;
-                    if chosen && step != 0 {
+                    if chosen && palette.in_view != Some(index) {
+                        palette.in_view = Some(index);
                         row.scroll_to_me(None);
                     }
                     let fill = match (chosen, row.hovered()) {

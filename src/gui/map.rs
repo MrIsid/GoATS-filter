@@ -568,7 +568,7 @@ impl MapView {
                 if self.nether != before {
                     // The marker belongs to the map that was left.
                     self.selected = None;
-                    self.flight = None;
+                    (self.flight, self.glide) = (None, egui::Vec2::ZERO);
                     // The same place in the other dimension.
                     self.center = if self.nether {
                         self.center / 8.0
@@ -664,6 +664,7 @@ impl MapView {
     }
 
     fn zoom_by(&mut self, factor: f32) {
+        self.glide = egui::Vec2::ZERO;
         let (center, zoom) = self.flight.unwrap_or((self.center, self.blocks_per_point));
         self.flight = Some((center, (zoom * factor).clamp(*ZOOM.start(), *ZOOM.end())));
     }
