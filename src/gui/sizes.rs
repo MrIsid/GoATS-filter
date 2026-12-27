@@ -102,7 +102,7 @@ impl App {
         let wide = self.size == Size::Wide;
         egui::TopBottomPanel::top("menu")
             .frame(bar(theme().bar, 0, 0))
-            .exact_height(34.0)
+            .exact_height(title_bar::HEIGHT)
             .show_separator_line(false)
             .show(ctx, |ui| action = self.menu_ui(ctx, ui).or(action));
         egui::TopBottomPanel::top("tabs")
