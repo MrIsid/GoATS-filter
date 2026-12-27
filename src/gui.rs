@@ -44,6 +44,8 @@ struct Found {
     seed: i64,
     /// When this search found it; None for a seed read from a file.
     at: Option<Instant>,
+    /// Seconds since the seed before it, or since the start; None in files of older versions.
+    took: Option<f64>,
     details: String,
     info: SeedInfo,
 }
@@ -74,6 +76,14 @@ struct Run {
 }
 
 impl Run {
+    /// The seconds a seed was expected to take, if that was known at the start.
+    fn expected(&self) -> Option<f64> {
+        match self.estimate {
+            Some(goats::estimate::Estimate::Every { seconds, .. }) => Some(seconds),
+            _ => None,
+        }
+    }
+
     fn seeds_hash(&self) -> u64 {
         let results = self.shared.results.lock().unwrap();
         let (count, hash) = self.hashed.get();
@@ -607,9 +617,10 @@ impl Tab {
             },
             ..Shared::default()
         });
+        let started = Instant::now();
         self.run = Some(Run {
             shared: shared.clone(),
-            started: Instant::now(),
+            started,
             elapsed: None,
             filter: filter.clone(),
             code,
@@ -626,9 +637,12 @@ impl Tab {
             search::run_with(&filter, threads, rng_seed, &shared.control, |seed, info| {
                 let mut results = shared.results.lock().unwrap();
                 if results.len() < MAX_RESULTS {
+                    let now = Instant::now();
+                    let before = results.last().and_then(|found| found.at).unwrap_or(started);
                     results.push(Found {
                         seed,
-                        at: Some(Instant::now()),
+                        at: Some(now),
+                        took: Some((now - before).as_secs_f64()),
                         details: describe(info, &filter),
                         info: *info,
                     });
@@ -650,6 +664,7 @@ impl Tab {
             code: run.code.clone(),
             checked: run.shared.control.checked.load(Ordering::Relaxed),
             seconds: run.elapsed.unwrap_or_else(|| run.started.elapsed()).as_secs_f64(),
+            expected: run.expected(),
             seeds: run
                 .shared
                 .results
@@ -658,6 +673,7 @@ impl Tab {
                 .iter()
                 .map(|found| SavedSeed {
                     seed: found.seed,
+                    took: found.took,
                     info: found.info,
                 })
                 .collect(),
@@ -684,6 +700,7 @@ impl Tab {
                     .map(|saved| Found {
                         seed: saved.seed,
                         at: None,
+                        took: saved.took,
                         details: describe(&saved.info, &filter),
                         info: saved.info,
                     })
@@ -696,7 +713,11 @@ impl Tab {
                     code: run.code.clone(),
                     hashed: Cell::default(),
                     text: RefCell::default(),
-                    estimate: None,
+                    estimate: run.expected.map(|seconds| goats::estimate::Estimate::Every {
+                        seconds,
+                        seeds: 0.0,
+                        spread: 0.0,
+                    }),
                 })
             }
             None => None,
@@ -782,9 +803,16 @@ impl Tab {
         let Some(run) = &self.run else { return String::new() };
         let results = run.shared.results.lock().unwrap();
         if csv {
-            let mut text = String::from("seed,details\n");
+            let mut text = String::from("seed,details,seconds,expected_seconds\n");
             for found in results.iter() {
-                text += &format!("{},\"{}\"\n", found.seed, found.details.replace('"', "\"\""));
+                let seconds = |time: Option<f64>| time.map_or(String::new(), |time| format!("{time:.3}"));
+                text += &format!(
+                    "{},\"{}\",{},{}\n",
+                    found.seed,
+                    found.details.replace('"', "\"\""),
+                    seconds(found.took),
+                    seconds(run.expected())
+                );
             }
             text
         } else {
@@ -2304,6 +2332,7 @@ mod tests {
             shared.results.lock().unwrap().push(Found {
                 seed,
                 at: None,
+                took: Some(0.5),
                 details: String::new(),
                 info: SeedInfo::default(),
             });

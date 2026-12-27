@@ -76,6 +76,24 @@ fn rough_time(seconds: f64) -> String {
     }
 }
 
+/// The time a seed took to find.
+pub fn took_text(seconds: f64) -> String {
+    if seconds < 0.1 {
+        "< 0.1 s".to_owned()
+    } else {
+        short_time(seconds)
+    }
+}
+
+/// The time a seed was expected to take, for a column beside the real one.
+pub fn expected_text(seconds: f64) -> String {
+    match seconds {
+        s if s < 0.1 => "< 0.1 s".to_owned(),
+        s if s < 10.0 => format!("~ {s:.1} s"),
+        _ => rough_time(seconds).replace("about", "~"),
+    }
+}
+
 /// The average time per find: the estimate counts as a few finds, so real ones soon outweigh it.
 fn time_per_find(estimated: Option<f64>, elapsed: f64, found: usize) -> Option<f64> {
     match estimated {
@@ -169,12 +187,8 @@ impl Tab {
     /// The time a running search still needs: to its end, or to the next seed if it has none.
     pub(super) fn time_left(&self) -> Option<(&'static str, String)> {
         let run = self.run.as_ref().filter(|_| self.running())?;
-        let estimated = match run.estimate {
-            Some(Estimate::Every { seconds, .. }) => Some(seconds),
-            _ => None,
-        };
         let found = run.shared.results.lock().unwrap().len();
-        let each = time_per_find(estimated, run.started.elapsed().as_secs_f64(), found)?;
+        let each = time_per_find(run.expected(), run.started.elapsed().as_secs_f64(), found)?;
         let wanted = run.filter.seed_requirement;
         if wanted >= u64::MAX - 1 {
             return Some(("Next seed in", rough_time(each)));

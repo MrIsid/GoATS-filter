@@ -11,6 +11,8 @@ const FORMAT: u64 = 1;
 #[derive(Clone)]
 pub struct SavedSeed {
     pub seed: i64,
+    /// Seconds it took to find.
+    pub took: Option<f64>,
     pub info: SeedInfo,
 }
 
@@ -21,6 +23,8 @@ pub struct SavedRun {
     pub code: String,
     pub checked: u64,
     pub seconds: f64,
+    /// Seconds each seed was expected to take.
+    pub expected: Option<f64>,
     pub seeds: Vec<SavedSeed>,
 }
 
@@ -78,6 +82,9 @@ fn seed_to_json(saved: &SavedSeed) -> Value {
     let info = &saved.info;
     let mut object = Map::new();
     object.insert("seed".into(), json!(saved.seed));
+    if let Some(took) = saved.took {
+        object.insert("seconds".into(), json!(took));
+    }
     object.insert("spawn".into(), pos(info.spawn_point));
     for (name, positions) in [
         ("treasures", info.buried_treasures.as_slice()),
@@ -134,7 +141,8 @@ fn seed_from_json(value: &Value) -> Option<SavedSeed> {
         info.bt_loot.diamond = int(loot.get("diamond"));
         info.bt_loot.food = int(loot.get("food"));
     }
-    Some(SavedSeed { seed, info })
+    let took = value.get("seconds").and_then(Value::as_f64);
+    Some(SavedSeed { seed, took, info })
 }
 
 impl SavedRun {
@@ -143,6 +151,7 @@ impl SavedRun {
             "filter": self.code,
             "checked": self.checked,
             "seconds": self.seconds,
+            "expected": self.expected,
             "seeds": self.seeds.iter().map(seed_to_json).collect::<Vec<_>>(),
         })
     }
@@ -185,6 +194,7 @@ impl Saved {
             code: text(search.get("filter")).unwrap_or_else(|| code.clone()),
             checked: search.get("checked").and_then(Value::as_u64).unwrap_or(0),
             seconds: search.get("seconds").and_then(Value::as_f64).unwrap_or(0.0),
+            expected: search.get("expected").and_then(Value::as_f64),
             seeds: search
                 .get("seeds")
                 .and_then(Value::as_array)
@@ -346,10 +356,16 @@ mod tests {
                 code: "searched".into(),
                 checked: 5_000_000_000,
                 seconds: 12.5,
+                expected: Some(2.5),
                 seeds: vec![
-                    SavedSeed { seed: i64::MIN, info },
+                    SavedSeed {
+                        seed: i64::MIN,
+                        took: None,
+                        info,
+                    },
                     SavedSeed {
                         seed: i64::MAX,
+                        took: Some(1.25),
                         info: SeedInfo::default(),
                     },
                 ],
