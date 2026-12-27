@@ -61,6 +61,22 @@ pub fn release_pointer(ctx: &egui::Context, input: &mut egui::RawInput) {
 /// the content of the bar, which then gets the clicks. Returns the part that is free for the content.
 pub fn title_bar(ui: &mut egui::Ui, bar: Rect) -> Rect {
     let ctx = ui.ctx().clone();
+    if ctx.memory(|memory| memory.top_modal_layer().is_none()) {
+        return controls(ui, bar);
+    }
+    // A dialog takes all clicks below it, but the window can still be moved and closed.
+    egui::Area::new(egui::Id::new("title_bar_over_dialog"))
+        .order(egui::Order::Tooltip)
+        .fixed_pos(bar.min)
+        .show(&ctx, |ui| {
+            ui.allocate_rect(bar, Sense::hover());
+            controls(ui, bar)
+        })
+        .inner
+}
+
+fn controls(ui: &mut egui::Ui, bar: Rect) -> Rect {
+    let ctx = ui.ctx().clone();
     // Not Sense::click, which would show the hand.
     let handle = ui.interact(bar, ui.id().with("title_bar"), Sense::drag());
     let toggle = ViewportCommand::Maximized(!fills_screen(&ctx));
