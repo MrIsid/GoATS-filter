@@ -623,6 +623,7 @@ impl MapView {
                     || self.found[usize::from(self.nether)].iter().any(|f| f.kind == *kind)
             })
             .collect();
+        ui.set_width(200.0);
         ui.horizontal(|ui| {
             if ui.button("Show all").clicked() {
                 self.hidden.clear();
@@ -633,10 +634,8 @@ impl MapView {
         });
         ui.separator();
         for kind in kinds {
-            let icon = egui::Image::new(self.icon(kind)).fit_to_exact_size(egui::vec2(16.0, 16.0));
             let shown = !self.hidden.contains(&kind);
-            let button = egui::Button::image_and_text(icon, kind.name()).selected(shown);
-            if ui.add(button).clicked() {
+            if super::shell::check_row(ui, shown, self.icon(kind), kind.name()).clicked() {
                 if shown {
                     self.hidden.insert(kind);
                 } else {
@@ -649,9 +648,15 @@ impl MapView {
     /// The buttons over the right edge of a narrow map.
     fn floating_ui(&mut self, ui: &mut egui::Ui, map: egui::Rect) {
         let place = egui::Rect::from_min_max(egui::pos2(map.right() - 54.0, map.top() + 10.0), map.max);
-        let layout = egui::Layout::top_down(egui::Align::Center);
+        // A column, or a row on a map too low for one.
+        let (place, layout) = if map.height() < 230.0 {
+            let row = egui::Rect::from_min_size(map.min + egui::vec2(0.0, 10.0), egui::vec2(map.width() - 10.0, 44.0));
+            (row, egui::Layout::right_to_left(egui::Align::Center))
+        } else {
+            (place, egui::Layout::top_down(egui::Align::Center))
+        };
         let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(place).layout(layout));
-        ui.spacing_mut().item_spacing.y = 6.0;
+        ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
         ui.spacing_mut().button_padding = egui::Vec2::splat(10.0);
         let framed = |button: egui::Button<'static>| {
             button
@@ -988,7 +993,7 @@ impl MapView {
         let space = if narrow {
             // Its height is known from the last frame; before that it waits below the edge.
             let height = self.details_rect.map_or(0.0, |rect| rect.height());
-            let top = map.bottom() - height * egui::emath::easing::cubic_out(shown);
+            let top = (map.bottom() - height * egui::emath::easing::cubic_out(shown)).max(map.top());
             egui::Rect::from_min_size(egui::pos2(map.left(), top), egui::vec2(width, map.height()))
         } else {
             egui::Rect::from_min_max(
@@ -1014,7 +1019,9 @@ impl MapView {
             ui.horizontal(|ui| {
                 ui.add(egui::Image::new(self.icon(marker.kind)).fit_to_exact_size(egui::vec2(24.0, 24.0)));
                 ui.strong(marker.kind.name());
-                ui.monospace(format!("{x}, {z}"));
+                if !narrow {
+                    ui.monospace(format!("{x}, {z}"));
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     close = ui.button("\u{00D7}").on_hover_text("Close details").clicked();
                     let command = tp_command(self.mc_version, self.nether, x, z);
@@ -1026,6 +1033,10 @@ impl MapView {
             // The rest is text: lines need no room for a finger.
             ui.spacing_mut().interact_size.y = 18.0;
             ui.horizontal_wrapped(|ui| {
+                if narrow {
+                    ui.monospace(format!("{x}, {z}"));
+                    ui.weak("\u{00B7}");
+                }
                 ui.weak(format!("Chunk {}, {}", x >> 4, z >> 4));
                 ui.weak("\u{00B7}");
                 if self.nether {
@@ -1071,7 +1082,9 @@ impl MapView {
                 }
                 Some(Chests::Found(chests)) => {
                     // A full chest is long: it scrolls rather than push the map out of a small window.
-                    let room = (ui.ctx().screen_rect().height() * 0.3).max(60.0);
+                    let room = (ui.ctx().screen_rect().height() * 0.3)
+                        .min(map.height() - 170.0)
+                        .max(44.0);
                     egui::ScrollArea::vertical()
                         .id_salt("chests")
                         .max_height(room)

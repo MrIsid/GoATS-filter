@@ -289,13 +289,17 @@ impl App {
             ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
             ui.menu_button(title, |ui| {
                 ui.set_min_width(220.0);
-                for (index, tab) in self.tabs.iter().enumerate() {
-                    let text = format!("{}{}", tab.title(), mark(tab));
-                    if ui.selectable_label(index == self.active, text).clicked() {
-                        action = Some(Action::Select(index));
-                        ui.close_menu();
+                // The commands under the list stay in view.
+                let room = (ui.ctx().screen_rect().height() - 260.0).max(50.0);
+                egui::ScrollArea::vertical().max_height(room).show(ui, |ui| {
+                    for (index, tab) in self.tabs.iter().enumerate() {
+                        let text = format!("{}{}", tab.title(), mark(tab));
+                        if ui.selectable_label(index == self.active, text).clicked() {
+                            action = Some(Action::Select(index));
+                            ui.close_menu();
+                        }
                     }
-                }
+                });
                 ui.separator();
                 for (text, then) in [
                     ("New workspace", Action::New),

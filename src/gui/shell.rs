@@ -220,6 +220,31 @@ pub fn group(ui: &mut egui::Ui, look: &Look, title: &str) {
     }
 }
 
+/// A row of a menu that shows or hides something: a tick while shown, its icon and its name.
+pub fn check_row(ui: &mut egui::Ui, on: bool, icon: &egui::TextureHandle, text: &str) -> egui::Response {
+    let height = ui.spacing().interact_size.y;
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::click());
+    let painter = ui.painter();
+    if response.hovered() {
+        painter.rect_filled(rect, 4.0, CONTROL);
+    }
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let at = |x: f32| rect.left_center() + egui::vec2(x, 0.0);
+    if on {
+        painter.text(at(14.0), Align2::CENTER_CENTER, "\u{2714}", font.clone(), ACCENT);
+    }
+    let uv = Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+    let tint = Color32::WHITE.gamma_multiply(if on { 1.0 } else { 0.4 });
+    painter.image(
+        icon.id(),
+        Rect::from_center_size(at(36.0), egui::vec2(16.0, 16.0)),
+        uv,
+        tint,
+    );
+    painter.text(at(52.0), Align2::LEFT_CENTER, text, font, if on { TEXT } else { FAINT });
+    response
+}
+
 fn chevron(painter: &egui::Painter, center: egui::Pos2, how_open: f32, color: Color32) {
     let turn = egui::emath::Rot2::from_angle(how_open * std::f32::consts::FRAC_PI_2);
     let points = [(-2.0, -4.0), (2.0, 0.0), (-2.0, 4.0)].map(|(x, y)| center + turn * egui::vec2(x, y));
@@ -481,10 +506,21 @@ impl Tab {
                     let mut seeds = self.filter.seed_requirement.min(1_000_000) as u32;
                     ui.add_enabled_ui(!self.unlimited, |ui| amount(ui, &mut seeds, 1..=1_000_000));
                     self.filter.seed_requirement = u64::from(seeds);
-                    ui.checkbox(&mut self.unlimited, "No limit")
-                        .on_hover_text("Search until you stop it");
+                    if !is_touch(ui) {
+                        ui.checkbox(&mut self.unlimited, "No limit")
+                            .on_hover_text("Search until you stop it");
+                    }
                 });
             });
+            // Beside the number there is no room for it in a narrow window with large text.
+            if is_touch(ui) {
+                ui.horizontal(|ui| {
+                    ui.label("Search until stopped");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        toggle(ui, &mut self.unlimited);
+                    });
+                });
+            }
         });
         ui.add_space(4.0);
         let clicked = if running {
@@ -712,7 +748,10 @@ impl Tab {
         let mut action = None;
         let found = self.found();
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Found seeds").strong().color(BRIGHT));
+            // The bar below says it too, when large text leaves no room.
+            if ui.available_width() > 310.0 {
+                ui.label(RichText::new("Found seeds").strong().color(BRIGHT));
+            }
             ui.label(RichText::new(found.to_string()).color(FAINT));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if quiet_button(ui, found > 0, "Export\u{2026}").clicked() {
@@ -860,6 +899,74 @@ impl Tab {
             progress(ui, ui.max_rect().expand2(egui::vec2(12.0, 0.0)), self.share());
         }
     }
+}
+
+pub enum CardAction {
+    Map,
+    Remove,
+}
+
+/// A kept seed: a click shows it on the map, the rest is in its menu. The note is beside the seed,
+/// or under it when narrow.
+pub fn collection_card(ui: &mut egui::Ui, entry: &mut Entry, height: f32, narrow: bool) -> Option<CardAction> {
+    let mut action = None;
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::click());
+    let fill = if response.hovered() { CONTROL } else { BAR };
+    let painter = ui.painter();
+    painter.rect_filled(rect, 6.0, fill);
+    let top = Rect::from_min_size(rect.min, egui::vec2(rect.width(), if narrow { 56.0 } else { height }));
+    let more = Rect::from_min_max(egui::pos2(top.right() - 48.0, top.top()), top.max).shrink(4.0);
+    let note = if narrow {
+        Rect::from_min_max(egui::pos2(rect.left(), top.bottom()), rect.max).shrink2(egui::vec2(10.0, 6.0))
+    } else {
+        let left = rect.left() + (rect.width() * 0.55).max(230.0);
+        Rect::from_min_max(egui::pos2(left, top.top()), egui::pos2(more.left(), top.bottom()))
+            .shrink2(egui::vec2(6.0, 12.0))
+    };
+    let end = if narrow { more.left() } else { note.left() - 8.0 };
+    let clipped = painter.with_clip_rect(rect.with_max_x(end).intersect(ui.clip_rect()));
+    let mono = egui::TextStyle::Monospace.resolve(ui.style());
+    let small = egui::TextStyle::Small.resolve(ui.style());
+    let left = top.left_center() + egui::vec2(12.0, 0.0);
+    let seed = entry.seed.to_string();
+    clipped.text(left - egui::vec2(0.0, 10.0), Align2::LEFT_CENTER, seed, mono, BRIGHT);
+    let about = match entry.details.as_str() {
+        "" => version_name(entry.version),
+        details => format!("{} \u{00B7} {details}", version_name(entry.version)),
+    };
+    clipped.text(left + egui::vec2(0.0, 10.0), Align2::LEFT_CENTER, about, small, FAINT);
+    let mut place = ui.new_child(egui::UiBuilder::new().max_rect(note).id_salt((entry.seed, "note")));
+    place.add_sized(
+        note.size(),
+        egui::TextEdit::singleline(&mut entry.note)
+            .hint_text("Add a note")
+            .margin(egui::vec2(8.0, if narrow { 10.0 } else { 4.0 })),
+    );
+    let mut corner = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(more)
+            .id_salt(entry.seed)
+            .layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight)),
+    );
+    corner.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+    corner.menu_button("\u{2022}\u{2022}\u{2022}", |ui| {
+        if ui.button("Show on the map").clicked() {
+            action = Some(CardAction::Map);
+            ui.close_menu();
+        }
+        if ui.button("Copy seed").clicked() {
+            ui.ctx().copy_text(entry.seed.to_string());
+            ui.close_menu();
+        }
+        if ui.button("Remove from the collection").clicked() {
+            action = Some(CardAction::Remove);
+            ui.close_menu();
+        }
+    });
+    if response.clicked() {
+        action = Some(CardAction::Map);
+    }
+    action
 }
 
 fn entry(found: &Found, version: i64) -> Entry {
@@ -1351,6 +1458,8 @@ impl App {
                 .show(ui, |ui| self.start_ui(ui))
                 .inner;
         }
+        // Looking at it on a screen of its own shows a hidden map again, also for the workspace file.
+        tab.map_open = true;
         let mut inspect = None;
         let mut action = None;
         if let Some(map) = &mut tab.map {
@@ -1367,10 +1476,11 @@ impl App {
                         egui::TextEdit::singleline(text)
                             .font(egui::TextStyle::Monospace)
                             .margin(egui::vec2(6.0, if is_touch(ui) { 12.0 } else { 3.0 }))
-                            .desired_width(if size == Size::Narrow {
-                                (ui.available_width() - 150.0).max(80.0)
-                            } else {
-                                170.0
+                            .desired_width(match ui.available_width() {
+                                _ if size != Size::Narrow => 170.0,
+                                // With large text the dimension goes to a second row, so that all digits show.
+                                width if width < 330.0 => width - 12.0,
+                                width => width - 150.0,
                             }),
                     )
                     .on_hover_text("Type another seed and press Enter to see its map");
