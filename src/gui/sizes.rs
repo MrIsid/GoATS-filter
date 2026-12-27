@@ -189,7 +189,7 @@ impl App {
     fn filter_panel_ui(&mut self, ui: &mut egui::Ui) -> Option<Action> {
         let mut action = None;
         let narrow = self.size == Size::Narrow;
-        let (tab, query, threads) = (&mut self.tabs[self.active], &mut self.filter_query, &mut self.threads);
+        let (tab, threads) = (&mut self.tabs[self.active], &mut self.threads);
         let running = tab.running();
         let open = self.open_filter.take();
         let mut head = |ui: &mut egui::Ui, tab: &mut Tab| {
@@ -204,21 +204,11 @@ impl App {
             if !pinned {
                 head(ui, tab);
             }
-            egui::Frame::new()
-                .inner_margin(egui::Margin::symmetric(12, 4))
-                .show(ui, |ui| {
-                    ui.add(
-                        egui::TextEdit::singleline(query)
-                            .hint_text("Find a filter")
-                            .margin(egui::vec2(8.0, if is_touch(ui) { 11.0 } else { 4.0 }))
-                            .desired_width(f32::INFINITY),
-                    );
-                });
             ui.push_id(tab.id, |ui| {
-                ui.add_enabled_ui(!running, |ui| tab.filters_ui(ui, query, open));
+                ui.add_enabled_ui(!running, |ui| tab.filters_ui(ui, open));
             });
             // The menu that holds this in a larger window is not shown in a narrow one.
-            if narrow && query.is_empty() {
+            if narrow {
                 ui.add_space(12.0);
                 bar(CARD, 12, 0).show(ui, |ui| {
                     ui.add_enabled_ui(!running, |ui| {

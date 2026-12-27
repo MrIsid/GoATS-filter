@@ -18,7 +18,7 @@ use goats::cubiomes::Pos;
 use goats::filter::{version_number, Filter, SeedInfo};
 use goats::search::{self, Control};
 use map::MapView;
-use shell::{group, section, Help, Look, Palette, Prompt, Question};
+use shell::{group, section, Help, Look, Palette, Prompt};
 use sizes::{amount, is_touch, Screen, Size};
 use workspace::{Collection, Entry, Saved, SavedRun, SavedSeed};
 
@@ -129,7 +129,6 @@ pub struct App {
     /// The one part of the window a narrow window shows.
     screen: Screen,
     /// The text of the field that narrows the filter list.
-    filter_query: String,
     /// The filter picked in the search field, until its row has opened.
     open_filter: Option<&'static str>,
     /// Workspace files opened or saved lately, newest first.
@@ -774,18 +773,17 @@ impl Tab {
         }
     }
 
-    fn filters_ui(&mut self, ui: &mut egui::Ui, query: &str, open: Option<&'static str>) {
+    fn filters_ui(&mut self, ui: &mut egui::Ui, open: Option<&'static str>) {
         let v = &Look {
             version: self.version,
             filter: self.filter.clone(),
-            query: query.trim().to_lowercase(),
             open,
         };
         let f = &mut self.filter;
         ui.spacing_mut().item_spacing.y = 0.0;
 
         let dist = 0..=64;
-        group(ui, v, "OVERWORLD");
+        group(ui, "OVERWORLD");
         section(
             ui,
             v,
@@ -969,7 +967,7 @@ impl Tab {
             },
         );
 
-        group(ui, v, "NETHER");
+        group(ui, "NETHER");
         section(
             ui,
             v,
@@ -1000,7 +998,7 @@ impl Tab {
             },
         );
 
-        group(ui, v, "END");
+        group(ui, "END");
         section(
             ui,
             v,
@@ -1283,7 +1281,7 @@ enum Action {
     Exit,
     Start,
     Stop,
-    Ask(Question),
+    AskCode,
     Palette,
     GoTo(i64),
     GoToBlock(i32, i32),
@@ -1326,7 +1324,6 @@ impl App {
             touched: false,
             drawer_open: false,
             screen: Screen::Filters,
-            filter_query: String::new(),
             open_filter: None,
             recent: Vec::new(),
             prompt: None,
@@ -1594,9 +1591,9 @@ impl App {
                     run.shared.control.stop.store(true, Ordering::Relaxed);
                 }
             }
-            Action::Ask(question) => {
-                if question != Question::Code || !self.tabs[self.active].running() {
-                    self.ask_text(question);
+            Action::AskCode => {
+                if !self.tabs[self.active].running() {
+                    self.ask_code();
                 }
             }
             Action::Palette => self.palette = Some(Palette::default()),
@@ -1617,7 +1614,6 @@ impl App {
                 }
             }
             Action::OpenFilter(title) => {
-                self.filter_query.clear();
                 self.open_filter = Some(title);
                 match self.size {
                     Size::Wide => self.filters_open = true,

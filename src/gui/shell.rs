@@ -13,15 +13,7 @@ use super::*;
 
 const REPOSITORY: &str = "https://github.com/MrIsid/GoATS-filter";
 
-/// What the small question window asks for.
-#[derive(Clone, Copy, PartialEq)]
-pub enum Question {
-    Seed,
-    Code,
-}
-
 pub struct Prompt {
-    question: Question,
     text: String,
     error: String,
 }
@@ -46,8 +38,6 @@ pub struct Look {
     pub version: i64,
     /// The form as it was at the start of the frame, for the summaries.
     pub filter: Filter,
-    /// The text in the search field, in lower case.
-    pub query: String,
     /// The filter to switch on and open now.
     pub open: Option<&'static str>,
 }
@@ -97,7 +87,7 @@ pub fn shortcuts() -> Vec<(egui::KeyboardShortcut, Action, &'static str)> {
         (command(Key::W), Action::CloseActive, "Close the workspace"),
         (command_shift(Key::Tab), Action::Previous, "Previous workspace"),
         (command(Key::Tab), Action::Next, "Next workspace"),
-        (command(Key::G), Action::Ask(Question::Seed), "Go to a seed"),
+        (command(Key::G), Action::Palette, "Go to a seed"),
         (command(Key::B), Action::ToggleFilters, "Show or hide the filters"),
         (command(Key::J), Action::ToggleSeeds, "Show or hide the found seeds"),
         (command(Key::M), Action::ToggleMap, "Show or hide the map"),
@@ -238,14 +228,12 @@ fn summary(title: &str, f: &Filter) -> String {
 }
 
 /// A small heading over a group of rows.
-pub fn group(ui: &mut egui::Ui, look: &Look, title: &str) {
-    if look.query.is_empty() {
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            ui.add_space(12.0);
-            ui.label(RichText::new(title).small().strong().color(FAINT));
-        });
-    }
+pub fn group(ui: &mut egui::Ui, title: &str) {
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        ui.add_space(12.0);
+        ui.label(RichText::new(title).small().strong().color(FAINT));
+    });
 }
 
 /// A row of a menu that shows or hides something: a tick while shown, its icon and its name.
@@ -293,9 +281,6 @@ pub fn section(
     let available = look.version >= first;
     if !available {
         *enabled = false;
-    }
-    if !title.to_lowercase().contains(&look.query) {
-        return;
     }
     let id = ui.make_persistent_id(("filter", title));
     let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
@@ -1072,7 +1057,7 @@ impl App {
                 item(ui, "Copy all seeds", found, Action::CopySeeds);
                 ui.separator();
                 item(ui, "Copy filter code", true, Action::CopyCode);
-                item(ui, "Load filter code\u{2026}", !running, Action::Ask(Question::Code));
+                item(ui, "Load filter code\u{2026}", !running, Action::AskCode);
                 item(ui, "Reset filters", !running, Action::ResetFilters);
             });
             ui.menu_button("View", |ui| {
@@ -1099,7 +1084,7 @@ impl App {
                 item(ui, "Start", !running, Action::Start);
                 item(ui, "Stop", running, Action::Stop);
                 ui.separator();
-                item(ui, "Go to seed\u{2026}", true, Action::Ask(Question::Seed));
+                item(ui, "Go to seed\u{2026}", true, Action::Palette);
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.add_space(8.0);
@@ -1287,9 +1272,8 @@ impl App {
             } else {
                 entry(ui, "Choose filters and search", Action::ToggleFilters);
             }
-            entry(ui, "Go to a seed\u{2026}", Action::Ask(Question::Seed));
+            entry(ui, "Go to a seed or find anything\u{2026}", Action::Palette);
             entry(ui, "Open a workspace\u{2026}", Action::Open);
-            entry(ui, "All commands\u{2026}", Action::Palette);
             if !self.recent.is_empty() {
                 ui.add_space(14.0);
                 ui.label(RichText::new("RECENT").small().strong().color(FAINT));
@@ -1302,29 +1286,24 @@ impl App {
         action
     }
 
-    pub fn ask_text(&mut self, question: Question) {
+    pub fn ask_code(&mut self) {
         self.prompt = Some(Prompt {
-            question,
             text: String::new(),
             error: String::new(),
         });
     }
 
-    /// The question window: a seed to look at, or a filter code to load.
+    /// The window for a filter code to load.
     pub fn prompt_ui(&mut self, ctx: &egui::Context) {
         let Some(prompt) = &mut self.prompt else { return };
-        let (title, hint, button) = match prompt.question {
-            Question::Seed => ("Go to seed", "A number, or any text as in the game", "Show map"),
-            Question::Code => ("Load filter code", "Paste a filter code", "Load"),
-        };
         let mut done = false;
         let mut accept = false;
         let modal = modal(ctx, "prompt").show(ctx, |ui| {
             ui.set_width(sizes::dialog_width(ctx, 400.0));
-            ui.label(RichText::new(title).strong().color(BRIGHT));
+            ui.label(RichText::new("Load filter code").strong().color(BRIGHT));
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut prompt.text)
-                    .hint_text(hint)
+                    .hint_text("Paste a filter code")
                     .margin(egui::vec2(8.0, 6.0))
                     .desired_width(f32::INFINITY),
             );
@@ -1337,25 +1316,16 @@ impl App {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let filled = !prompt.text.trim().is_empty();
-                accept |= ui.add_enabled(filled, egui::Button::new(button)).clicked();
+                accept |= ui.add_enabled(filled, egui::Button::new("Load")).clicked();
                 done = ui.button("Cancel").clicked();
             });
         });
         done |= modal.should_close();
         if accept && !done {
             let tab = &mut self.tabs[self.active];
-            let result = match prompt.question {
-                Question::Seed => match parse_seed(&prompt.text) {
-                    Some(seed) => {
-                        tab.inspect(ctx, seed, None);
-                        Ok(())
-                    }
-                    None => Err("Type a seed first.".to_owned()),
-                },
-                Question::Code => tab
-                    .load_code(&prompt.text)
-                    .map_err(|error| format!("Cannot load this code: {error}.")),
-            };
+            let result = tab
+                .load_code(&prompt.text)
+                .map_err(|error| format!("Cannot load this code: {error}."));
             match result {
                 Ok(()) => done = true,
                 Err(error) => prompt.error = error,
@@ -1384,7 +1354,7 @@ impl App {
             (found, "Copy all seeds", Action::CopySeeds),
             (found, "Export seeds", Action::ExportSeeds),
             (true, "Copy filter code", Action::CopyCode),
-            (!running, "Load filter code", Action::Ask(Question::Code)),
+            (!running, "Load filter code", Action::AskCode),
             (!running, "Reset filters", Action::ResetFilters),
             (true, "Keyboard shortcuts", Action::Help(Help::Shortcuts)),
             (true, "About GoATS", Action::Help(Help::About)),
@@ -1447,6 +1417,14 @@ impl App {
         }
         if let Ok(seed) = palette.text.trim().parse::<i64>() {
             list.insert(0, (format!("Go to seed {seed}"), String::new(), Action::GoTo(seed)));
+        } else if let Some(seed) = parse_seed(&palette.text) {
+            // The game takes any text as a seed.
+            let text = palette.text.trim();
+            list.push((
+                format!("Go to seed \u{201C}{text}\u{201D}"),
+                seed.to_string(),
+                Action::GoTo(seed),
+            ));
         }
         let step = ctx.input_mut(|input| {
             i32::from(input.consume_key(NONE, Key::ArrowDown)) - i32::from(input.consume_key(NONE, Key::ArrowUp))
@@ -1639,4 +1617,18 @@ pub fn floating() -> egui::Frame {
         .stroke(Stroke::new(1.0_f32, LINE))
         .corner_radius(6)
         .inner_margin(egui::Margin::symmetric(12, 10))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn places_are_two_numbers_inside_the_world() {
+        assert_eq!(parse_place("-272 528"), Some((-272, 528)));
+        assert_eq!(parse_place("-272, 528"), Some((-272, 528)));
+        assert_eq!(parse_place("573786423194240670"), None);
+        assert_eq!(parse_place("1 2 3"), None);
+        assert_eq!(parse_place("40000000 0"), None);
+    }
 }
