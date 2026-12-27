@@ -101,16 +101,16 @@ impl App {
         let mut action = None;
         let wide = self.size == Size::Wide;
         egui::TopBottomPanel::top("menu")
-            .frame(bar(BAR, 0, 0))
+            .frame(bar(theme().bar, 0, 0))
             .exact_height(34.0)
             .show_separator_line(false)
             .show(ctx, |ui| action = self.menu_ui(ctx, ui).or(action));
         egui::TopBottomPanel::top("tabs")
-            .frame(bar(BAR, 0, 0))
+            .frame(bar(theme().bar, 0, 0))
             .show(ctx, |ui| action = self.tabs_ui(ui).or(action));
         egui::TopBottomPanel::bottom("status")
             .exact_height(24.0)
-            .frame(bar(BAR, 12, 0))
+            .frame(bar(theme().bar, 12, 0))
             .show(ctx, |ui| self.tabs[self.active].status_ui(ui));
         let room = ctx.available_rect();
         if wide {
@@ -120,7 +120,7 @@ impl App {
                 .min_width(260.0)
                 // Leave room for the map.
                 .max_width((room.width() - 320.0).max(260.0))
-                .frame(bar(CARD, 0, 0))
+                .frame(bar(theme().card, 0, 0))
                 .show_animated(ctx, self.filters_open, |ui| {
                     action = self.filter_panel_ui(ui).or(action)
                 });
@@ -131,13 +131,13 @@ impl App {
             .default_height(210.0)
             .min_height(90.0)
             .max_height((room.height() * 0.5).clamp(90.0, (room.height() - 160.0).max(90.0)))
-            .frame(bar(CARD, 12, 6))
+            .frame(bar(theme().card, 12, 6))
             .show_animated(ctx, self.seeds_open, |ui| {
                 action = tab.seeds_ui(ui, collections).or(action);
                 ui.allocate_space(ui.available_size());
             });
         egui::CentralPanel::default()
-            .frame(bar(BACKGROUND, 0, 0))
+            .frame(bar(theme().background, 0, 0))
             .show(ctx, |ui| action = self.center_ui(ctx, ui).or(action));
         if !wide {
             action = self.drawer_ui(ctx, room).or(action);
@@ -175,9 +175,9 @@ impl App {
             .show(ctx, |ui| {
                 ui.set_clip_rect(room);
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(width, room.height()), Sense::click_and_drag());
-                ui.painter().rect_filled(rect, 0.0, CARD);
+                ui.painter().rect_filled(rect, 0.0, theme().card);
                 ui.painter()
-                    .vline(rect.right(), rect.y_range(), Stroke::new(1.0_f32, LINE));
+                    .vline(rect.right(), rect.y_range(), Stroke::new(1.0_f32, theme().line));
                 let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect));
                 inside.set_clip_rect(rect.intersect(room));
                 action = self.filter_panel_ui(&mut inside);
@@ -195,7 +195,7 @@ impl App {
         tab.forecast(ui.ctx(), *threads);
         let open = self.open_filter.take();
         let mut head = |ui: &mut egui::Ui, tab: &mut Tab| {
-            bar(CARD, 12, 10).show(ui, |ui| action = tab.search_ui(ui));
+            bar(theme().card, 12, 10).show(ui, |ui| action = tab.search_ui(ui));
             ui.separator();
         };
         let pinned = ui.available_height() >= SHORT;
@@ -212,7 +212,7 @@ impl App {
             // The menu that holds this in a larger window is not shown in a narrow one.
             if narrow {
                 ui.add_space(12.0);
-                bar(CARD, 12, 0).show(ui, |ui| {
+                bar(theme().card, 12, 0).show(ui, |ui| {
                     ui.add_enabled_ui(!running, |ui| {
                         ui.horizontal(|ui| {
                             ui.label("CPU threads");
@@ -235,25 +235,25 @@ impl App {
         // A bar of its own: the one below is full of controls for fingers.
         egui::TopBottomPanel::top("narrow_title")
             .exact_height(30.0)
-            .frame(bar(BAR, 0, 0))
+            .frame(bar(theme().bar, 0, 0))
             .show_separator_line(false)
             .show(ctx, |ui| {
                 let free = title_bar::title_bar(ui, ui.max_rect());
                 let left = egui::UiBuilder::new().max_rect(free.shrink2(egui::vec2(12.0, 0.0)));
                 ui.new_child(left).horizontal_centered(|ui| {
                     title_bar::logo(ui, 16.0);
-                    ui.label(RichText::new("GoATS").small().color(FAINT));
+                    ui.label(RichText::new("GoATS").small().color(theme().faint));
                 });
             });
         egui::TopBottomPanel::top("narrow_top")
-            .frame(bar(BAR, 4, 2))
+            .frame(bar(theme().bar, 4, 2))
             .show(ctx, |ui| action = self.narrow_top_ui(ui).or(action));
         egui::TopBottomPanel::bottom("screens")
             .exact_height(58.0)
-            .frame(bar(BAR, 0, 0))
+            .frame(bar(theme().bar, 0, 0))
             .show(ctx, |ui| action = self.screens_ui(ui).or(action));
         egui::CentralPanel::default()
-            .frame(bar(BACKGROUND, 0, 0))
+            .frame(bar(theme().background, 0, 0))
             .show(ctx, |ui| {
                 // The screen slides in from the side its button is on.
                 let index = Screen::ALL.iter().position(|s| *s == self.screen).unwrap_or(0) as f32;
@@ -265,14 +265,16 @@ impl App {
                 ui.set_opacity(1.0 - 0.8 * away.abs().min(1.0));
                 let then = match self.screen {
                     Screen::Filters => {
-                        ui.painter().rect_filled(room, 0.0, CARD);
+                        ui.painter().rect_filled(room, 0.0, theme().card);
                         self.filter_panel_ui(ui)
                     }
                     Screen::Map => self.center_ui(ctx, ui),
                     Screen::Seeds => {
-                        ui.painter().rect_filled(room, 0.0, CARD);
+                        ui.painter().rect_filled(room, 0.0, theme().card);
                         let (tab, collections) = (&mut self.tabs[self.active], &mut self.collections);
-                        bar(CARD, 12, 6).show(ui, |ui| tab.seed_cards_ui(ui, collections)).inner
+                        bar(theme().card, 12, 6)
+                            .show(ui, |ui| tab.seed_cards_ui(ui, collections))
+                            .inner
                     }
                 };
                 action = then.or(action);
@@ -291,7 +293,7 @@ impl App {
             }
             let tab = &self.tabs[self.active];
             let mark = |tab: &Tab| if tab.dirty() { " \u{2022}" } else { "" };
-            let title = RichText::new(format!("{}{}  \u{23F7}", tab.title(), mark(tab))).color(BRIGHT);
+            let title = RichText::new(format!("{}{}  \u{23F7}", tab.title(), mark(tab))).color(theme().bright);
             ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
             ui.menu_button(title, |ui| {
                 ui.set_min_width(220.0);
@@ -319,7 +321,7 @@ impl App {
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if tab.running() && quiet_button(ui, true, RichText::new("Stop").color(DANGER)).clicked() {
+                if tab.running() && quiet_button(ui, true, RichText::new("Stop").color(theme().danger)).clicked() {
                     action = Some(Action::Stop);
                 }
             });
@@ -339,10 +341,10 @@ impl App {
             );
             let response = ui.interact(rect, ui.id().with(index), Sense::click());
             let on = ui.ctx().animate_bool_responsive(response.id, self.screen == screen);
-            let color = FAINT.lerp_to_gamma(ACCENT, on);
+            let color = theme().faint.lerp_to_gamma(theme().accent, on);
             let painter = ui.painter();
             if response.is_pointer_button_down_on() {
-                painter.rect_filled(rect, 0.0, CONTROL);
+                painter.rect_filled(rect, 0.0, theme().control);
             }
             let center = rect.center() - egui::vec2(0.0, 9.0);
             let line = Stroke::new(1.8_f32, color);

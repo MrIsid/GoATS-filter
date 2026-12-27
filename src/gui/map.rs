@@ -1,5 +1,6 @@
 //! The map of a found seed: biomes drawn tile by tile around a movable view, with structure icons.
 
+use super::theme::theme;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex};
@@ -707,8 +708,8 @@ impl MapView {
         ui.spacing_mut().button_padding = egui::Vec2::splat(10.0);
         let framed = |button: egui::Button<'static>| {
             button
-                .fill(super::CARD)
-                .stroke(egui::Stroke::new(1.0_f32, super::LINE))
+                .fill(theme().card)
+                .stroke(egui::Stroke::new(1.0_f32, theme().line))
                 .min_size(egui::vec2(44.0, 44.0))
         };
         let sign = |text: &str| framed(egui::Button::new(egui::RichText::new(text).size(20.0)));
@@ -825,7 +826,7 @@ impl MapView {
         self.request(view);
 
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, super::BACKGROUND);
+        painter.rect_filled(rect, 0.0, theme().background);
         // Coarser tiles first, as a stand-in until the right ones arrive.
         let current = self.scale();
         let nether = self.nether;
@@ -893,7 +894,7 @@ impl MapView {
                     at,
                     icon_size * 0.72,
                     egui::Color32::from_black_alpha(150),
-                    egui::Stroke::new(2.0_f32, super::ACCENT),
+                    egui::Stroke::new(2.0_f32, theme().accent),
                 );
             }
             if self.selected == Some(*marker) {
@@ -1111,7 +1112,7 @@ impl MapView {
                     ];
                     for (name, count) in items {
                         if count > 0 {
-                            ui.label(egui::RichText::new(format!("{count} {name}")).color(super::ACCENT));
+                            ui.label(egui::RichText::new(format!("{count} {name}")).color(theme().accent));
                         }
                     }
                     ui.weak("+ heart of the sea")
@@ -1140,7 +1141,7 @@ impl MapView {
                                         .on_hover_text(format!("At {}, {}", chest.pos.x, chest.pos.z));
                                     for stack in &chest.items {
                                         let text = format!("{} {}", stack.count, item_name(stack));
-                                        ui.label(egui::RichText::new(text).color(super::ACCENT));
+                                        ui.label(egui::RichText::new(text).color(theme().accent));
                                     }
                                 });
                             }

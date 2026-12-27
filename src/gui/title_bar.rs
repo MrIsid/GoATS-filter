@@ -96,14 +96,14 @@ pub fn title_bar(ui: &mut egui::Ui, bar: Rect) -> Rect {
             let fill = if close {
                 egui::Color32::from_rgb(196, 43, 28)
             } else {
-                CONTROL
+                theme().control
             };
             painter.rect_filled(rect, 0.0, fill);
         }
         let color = match button.hovered() {
             true if close => egui::Color32::WHITE,
-            true => BRIGHT,
-            false => TEXT,
+            true => theme().bright,
+            false => theme().text,
         };
         let line = Stroke::new(1.0_f32, color);
         let sign = Rect::from_center_size(rect.center().round(), egui::vec2(10.0, 10.0));
@@ -146,8 +146,12 @@ pub fn window_edges(ctx: &egui::Context) {
     }
     let window = ctx.screen_rect();
     let outline = egui::LayerId::new(egui::Order::Foreground, egui::Id::new("window_outline"));
-    ctx.layer_painter(outline)
-        .rect_stroke(window, 0.0, Stroke::new(1.0_f32, LINE), egui::StrokeKind::Inside);
+    ctx.layer_painter(outline).rect_stroke(
+        window,
+        0.0,
+        Stroke::new(1.0_f32, theme().line),
+        egui::StrokeKind::Inside,
+    );
     let corner = 2.0 * EDGE;
     let (l, r, t, b) = (window.left(), window.right(), window.top(), window.bottom());
     let zone = |x0, y0, x1, y1| Rect::from_min_max(egui::pos2(x0, y0), egui::pos2(x1, y1));

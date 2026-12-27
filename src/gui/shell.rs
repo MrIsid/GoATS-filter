@@ -232,7 +232,7 @@ pub fn group(ui: &mut egui::Ui, title: &str) {
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         ui.add_space(12.0);
-        ui.label(RichText::new(title).small().strong().color(FAINT));
+        ui.label(RichText::new(title).small().strong().color(theme().faint));
     });
 }
 
@@ -242,12 +242,18 @@ pub fn check_row(ui: &mut egui::Ui, on: bool, icon: &egui::TextureHandle, text: 
     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::click());
     let painter = ui.painter();
     if response.hovered() {
-        painter.rect_filled(rect, 4.0, CONTROL);
+        painter.rect_filled(rect, 4.0, theme().control);
     }
     let font = egui::TextStyle::Button.resolve(ui.style());
     let at = |x: f32| rect.left_center() + egui::vec2(x, 0.0);
     if on {
-        painter.text(at(14.0), Align2::CENTER_CENTER, "\u{2714}", font.clone(), ACCENT);
+        painter.text(
+            at(14.0),
+            Align2::CENTER_CENTER,
+            "\u{2714}",
+            font.clone(),
+            theme().accent,
+        );
     }
     let uv = Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
     let tint = Color32::WHITE.gamma_multiply(if on { 1.0 } else { 0.4 });
@@ -257,7 +263,13 @@ pub fn check_row(ui: &mut egui::Ui, on: bool, icon: &egui::TextureHandle, text: 
         uv,
         tint,
     );
-    painter.text(at(52.0), Align2::LEFT_CENTER, text, font, if on { TEXT } else { FAINT });
+    painter.text(
+        at(52.0),
+        Align2::LEFT_CENTER,
+        text,
+        font,
+        if on { theme().text } else { theme().faint },
+    );
     response
 }
 
@@ -319,12 +331,17 @@ pub fn section(
     let how_open = state.openness(ui.ctx());
     let hover = ui.ctx().animate_bool_responsive(row.id, row.hovered() && available);
     let painter = ui.painter();
-    let fill = CONTROL.gamma_multiply(0.6 * hover.max(how_open * 0.7));
+    let fill = theme().control.gamma_multiply(0.6 * hover.max(how_open * 0.7));
     painter.set(behind, egui::epaint::RectShape::filled(rect, 0.0, fill));
     if *enabled {
         let bar = Rect::from_min_size(rect.min, egui::vec2(2.0, rect.height()));
-        painter.rect_filled(bar, 0.0, ACCENT);
-        chevron(painter, rect.left_center() + egui::vec2(15.0, 0.0), how_open, FAINT);
+        painter.rect_filled(bar, 0.0, theme().accent);
+        chevron(
+            painter,
+            rect.left_center() + egui::vec2(15.0, 0.0),
+            how_open,
+            theme().faint,
+        );
     }
     let strength = match (available, *enabled) {
         (false, _) => 0.3,
@@ -342,9 +359,9 @@ pub fn section(
         );
     }
     let color = if *enabled {
-        BRIGHT
+        theme().bright
     } else {
-        TEXT.gamma_multiply(strength.max(0.4))
+        theme().text.gamma_multiply(strength.max(0.4))
     };
     painter.text(
         rect.left_center() + egui::vec2(52.0, 0.0),
@@ -364,7 +381,7 @@ pub fn section(
         if !text.is_empty() {
             ui.horizontal(|ui| {
                 ui.add_space(52.0);
-                ui.add(egui::Label::new(RichText::new(&text).small().color(FAINT)).truncate());
+                ui.add(egui::Label::new(RichText::new(&text).small().color(theme().faint)).truncate());
             });
             ui.add_space(4.0);
         }
@@ -464,14 +481,14 @@ pub fn progress(ui: &egui::Ui, room: Rect, share: Option<f32>) {
             .ctx()
             .animate_value_with_time(egui::Id::new("share"), share.min(1.0), 0.2);
         let done = Rect::from_min_size(line.min, egui::vec2(line.width() * share, 2.0));
-        painter.rect_filled(done, 0.0, ACCENT.gamma_multiply(0.6));
+        painter.rect_filled(done, 0.0, theme().accent.gamma_multiply(0.6));
     }
     let at = (ui.input(|input| input.time) / 1.6).fract() as f32 * 1.3 - 0.3;
     let light = Rect::from_min_size(
         line.min + egui::vec2(line.width() * at, 0.0),
         egui::vec2(line.width() * 0.3, 2.0),
     );
-    painter.rect_filled(light.intersect(line), 0.0, ACCENT);
+    painter.rect_filled(light.intersect(line), 0.0, theme().accent);
     ui.ctx().request_repaint_after(Duration::from_millis(16));
 }
 
@@ -515,7 +532,7 @@ impl Tab {
                 ui.label(
                     RichText::new("Exact for 1.21 to 1.21.4. For later releases pick 1.21.11.")
                         .small()
-                        .color(FAINT),
+                        .color(theme().faint),
                 );
             }
             ui.horizontal(|ui| {
@@ -545,16 +562,16 @@ impl Tab {
         }
         ui.add_space(4.0);
         let clicked = if running {
-            primary_button(ui, "Stop search", DANGER).on_hover_text("Shift+F5")
+            primary_button(ui, "Stop search", theme().danger).on_hover_text("Shift+F5")
         } else {
-            primary_button(ui, "Start search", ACCENT).on_hover_text("F5")
+            primary_button(ui, "Start search", theme().accent).on_hover_text("F5")
         }
         .clicked();
         if clicked {
             action = Some(if running { Action::Stop } else { Action::Start });
         }
         if !self.message.is_empty() {
-            ui.colored_label(DANGER, &self.message);
+            ui.colored_label(theme().danger, &self.message);
         }
         self.forecast_ui(ui);
         action
@@ -609,8 +626,8 @@ impl Tab {
         let mut action = None;
         let found = self.found();
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Found seeds").strong().color(BRIGHT));
-            ui.label(RichText::new(found.to_string()).color(FAINT));
+            ui.label(RichText::new("Found seeds").strong().color(theme().bright));
+            ui.label(RichText::new(found.to_string()).color(theme().faint));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if quiet_button(ui, true, "\u{00D7}")
                     .on_hover_text("Hide this panel")
@@ -643,7 +660,7 @@ impl Tab {
         let Some(run) = &self.run else {
             ui.add_space(12.0);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new("Seeds appear here once you start a search.").color(FAINT))
+                ui.label(RichText::new("Seeds appear here once you start a search.").color(theme().faint))
             });
             return action;
         };
@@ -656,7 +673,7 @@ impl Tab {
             } else {
                 "Searching\u{2026}"
             };
-            ui.vertical_centered(|ui| ui.label(RichText::new(text).color(FAINT)));
+            ui.vertical_centered(|ui| ui.label(RichText::new(text).color(theme().faint)));
             return action;
         }
 
@@ -707,7 +724,7 @@ impl Tab {
                     let names = std::iter::once("Seed").chain(columns.iter().map(|(name, _)| *name));
                     for name in names {
                         header.col(|ui| {
-                            ui.label(RichText::new(name).small().color(FAINT));
+                            ui.label(RichText::new(name).small().color(theme().faint));
                         });
                     }
                     header.col(|_| {});
@@ -722,19 +739,19 @@ impl Tab {
                             if age < 1.0 {
                                 let cell = ui.max_rect().expand2(egui::vec2(4.0, 0.0));
                                 ui.painter()
-                                    .rect_filled(cell, 0.0, ACCENT.gamma_multiply(0.3 * (1.0 - age)));
+                                    .rect_filled(cell, 0.0, theme().accent.gamma_multiply(0.3 * (1.0 - age)));
                                 ui.ctx().request_repaint();
                             }
                         };
                         row.col(|ui| {
                             let kept = collections.iter().any(|c| c.seeds.iter().any(|e| e.seed == found.seed));
                             if kept {
-                                ui.label(RichText::new("\u{2605}").color(ACCENT));
+                                ui.label(RichText::new("\u{2605}").color(theme().accent));
                             }
                         });
                         row.col(|ui| {
                             glow(ui);
-                            ui.label(RichText::new(found.seed.to_string()).monospace().color(BRIGHT));
+                            ui.label(RichText::new(found.seed.to_string()).monospace().color(theme().bright));
                         });
                         for (_, text) in &columns {
                             row.col(|ui| {
@@ -785,9 +802,9 @@ impl Tab {
         ui.horizontal(|ui| {
             // The bar below says it too, when large text leaves no room.
             if ui.available_width() > 310.0 {
-                ui.label(RichText::new("Found seeds").strong().color(BRIGHT));
+                ui.label(RichText::new("Found seeds").strong().color(theme().bright));
             }
-            ui.label(RichText::new(found.to_string()).color(FAINT));
+            ui.label(RichText::new(found.to_string()).color(theme().faint));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if quiet_button(ui, found > 0, "Export\u{2026}").clicked() {
                     action = Some(Action::ExportSeeds);
@@ -800,7 +817,7 @@ impl Tab {
         let Some(run) = &self.run else {
             ui.add_space(24.0);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new("Seeds appear here once you start a search.").color(FAINT));
+                ui.label(RichText::new("Seeds appear here once you start a search.").color(theme().faint));
                 if ui.button("Choose filters").clicked() {
                     action = Some(Action::Show(Screen::Filters));
                 }
@@ -815,9 +832,9 @@ impl Tab {
             short_count(checked / elapsed.max(0.001)),
             short_time(elapsed)
         );
-        ui.label(RichText::new(figures).small().color(FAINT));
+        ui.label(RichText::new(figures).small().color(theme().faint));
         if let Some((name, time)) = self.time_left() {
-            ui.label(RichText::new(format!("{name} {time}")).small().color(FAINT));
+            ui.label(RichText::new(format!("{name} {time}")).small().color(theme().faint));
         }
         ui.add_space(4.0);
         let version = version_number(run.filter.mc_version).unwrap_or(LAST_VERSION);
@@ -832,12 +849,12 @@ impl Tab {
                     let (rect, response) =
                         ui.allocate_exact_size(egui::vec2(ui.available_width(), 60.0), Sense::click());
                     let fill = if response.is_pointer_button_down_on() {
-                        CONTROL
+                        theme().control
                     } else {
-                        BAR
+                        theme().bar
                     };
                     let line = if shown == Some(found.seed) {
-                        ACCENT
+                        theme().accent
                     } else {
                         Color32::TRANSPARENT
                     };
@@ -851,13 +868,19 @@ impl Tab {
                     let small = egui::TextStyle::Small.resolve(ui.style());
                     let left = rect.left_center() + egui::vec2(12.0, 0.0);
                     let up = if found.details.is_empty() { 0.0 } else { 11.0 };
-                    clipped.text(left - egui::vec2(0.0, up), Align2::LEFT_CENTER, seed, mono, BRIGHT);
+                    clipped.text(
+                        left - egui::vec2(0.0, up),
+                        Align2::LEFT_CENTER,
+                        seed,
+                        mono,
+                        theme().bright,
+                    );
                     clipped.text(
                         left + egui::vec2(0.0, 11.0),
                         Align2::LEFT_CENTER,
                         &found.details,
                         small,
-                        FAINT,
+                        theme().faint,
                     );
                     let mut corner = ui.new_child(egui::UiBuilder::new().max_rect(more).id_salt(found.seed));
                     corner.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
@@ -871,7 +894,7 @@ impl Tab {
                             ui.close_menu();
                         }
                         ui.separator();
-                        ui.label(RichText::new("KEEP IN A COLLECTION").small().color(FAINT));
+                        ui.label(RichText::new("KEEP IN A COLLECTION").small().color(theme().faint));
                         if let Some(picked) = pick_collection(ui, collections) {
                             collections[picked].add(entry(found, version));
                         }
@@ -898,8 +921,8 @@ impl Tab {
             let figure = |ui: &mut egui::Ui, name: &str, value: String| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
-                    ui.label(RichText::new(name).small().color(FAINT));
-                    ui.label(RichText::new(value).small().color(BRIGHT));
+                    ui.label(RichText::new(name).small().color(theme().faint));
+                    ui.label(RichText::new(value).small().color(theme().bright));
                 });
             };
             match &mut self.run {
@@ -912,9 +935,9 @@ impl Tab {
                     let checked = run.shared.control.checked.load(Ordering::Relaxed) as f64;
                     let found = run.shared.results.lock().unwrap().len();
                     let (state, color) = if running {
-                        ("Searching", ACCENT)
+                        ("Searching", theme().accent)
                     } else {
-                        ("Finished", FAINT)
+                        ("Finished", theme().faint)
                     };
                     ui.label(RichText::new(state).small().color(color));
                     figure(ui, "Found", found.to_string());
@@ -926,14 +949,18 @@ impl Tab {
                     }
                 }
                 None => {
-                    ui.label(RichText::new("Ready").small().color(FAINT));
+                    ui.label(RichText::new("Ready").small().color(theme().faint));
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if let Some(map) = self.map.as_ref().filter(|_| self.map_open) {
                     let version = version_number(map.mc_version()).map_or(String::new(), version_name);
-                    ui.label(RichText::new(format!("Minecraft {version}")).small().color(FAINT));
-                    ui.label(RichText::new(&map.under_pointer).small().color(BRIGHT));
+                    ui.label(
+                        RichText::new(format!("Minecraft {version}"))
+                            .small()
+                            .color(theme().faint),
+                    );
+                    ui.label(RichText::new(&map.under_pointer).small().color(theme().bright));
                 }
             });
         });
@@ -953,7 +980,11 @@ pub enum CardAction {
 pub fn collection_card(ui: &mut egui::Ui, entry: &mut Entry, height: f32, stacked: bool) -> Option<CardAction> {
     let mut action = None;
     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::click());
-    let fill = if response.hovered() { CONTROL } else { BAR };
+    let fill = if response.hovered() {
+        theme().control
+    } else {
+        theme().bar
+    };
     let painter = ui.painter();
     painter.rect_filled(rect, 6.0, fill);
     let top = Rect::from_min_size(rect.min, egui::vec2(rect.width(), if stacked { 56.0 } else { height }));
@@ -971,12 +1002,24 @@ pub fn collection_card(ui: &mut egui::Ui, entry: &mut Entry, height: f32, stacke
     let small = egui::TextStyle::Small.resolve(ui.style());
     let left = top.left_center() + egui::vec2(12.0, 0.0);
     let seed = entry.seed.to_string();
-    clipped.text(left - egui::vec2(0.0, 10.0), Align2::LEFT_CENTER, seed, mono, BRIGHT);
+    clipped.text(
+        left - egui::vec2(0.0, 10.0),
+        Align2::LEFT_CENTER,
+        seed,
+        mono,
+        theme().bright,
+    );
     let about = match entry.details.as_str() {
         "" => version_name(entry.version),
         details => format!("{} \u{00B7} {details}", version_name(entry.version)),
     };
-    clipped.text(left + egui::vec2(0.0, 10.0), Align2::LEFT_CENTER, about, small, FAINT);
+    clipped.text(
+        left + egui::vec2(0.0, 10.0),
+        Align2::LEFT_CENTER,
+        about,
+        small,
+        theme().faint,
+    );
     let mut place = ui.new_child(egui::UiBuilder::new().max_rect(note).id_salt((entry.seed, "note")));
     place.add_sized(
         note.size(),
@@ -1082,6 +1125,12 @@ impl App {
                     Action::Collections,
                 );
                 ui.separator();
+                ui.menu_button("Theme", |ui| {
+                    for (index, theme) in theme::THEMES.iter().enumerate() {
+                        let on = theme.name == self::theme().name;
+                        item(ui, &check(on, theme.name), true, Action::Theme(index));
+                    }
+                });
                 ui.menu_button("Text size", |ui| {
                     for (name, size) in [("Small", 0.85), ("Normal", 1.0), ("Large", 1.25), ("Extra large", 1.5)] {
                         let on = (ctx.zoom_factor() - size).abs() < 0.01;
@@ -1123,12 +1172,12 @@ impl App {
                     egui::vec2(width.min(bar.right() - left), bar.height()),
                 );
                 let field = ui.interact(rect, ui.id().with("search"), Sense::click());
-                let line = if field.hovered() { FAINT } else { LINE };
+                let line = if field.hovered() { theme().faint } else { theme().line };
                 let painter = ui.painter();
                 painter.rect(
                     rect,
                     5.0,
-                    BACKGROUND,
+                    theme().background,
                     Stroke::new(1.0_f32, line),
                     egui::StrokeKind::Inside,
                 );
@@ -1139,7 +1188,7 @@ impl App {
                     Align2::RIGHT_CENTER,
                     keys,
                     font.clone(),
-                    FAINT,
+                    theme().faint,
                 );
                 let clip = painter.with_clip_rect(rect.with_max_x(rect.right() - 60.0));
                 let hint = "Search seeds, places, filters, commands";
@@ -1148,7 +1197,7 @@ impl App {
                     Align2::LEFT_CENTER,
                     hint,
                     font,
-                    FAINT,
+                    theme().faint,
                 );
                 if field.clicked() {
                     search = true;
@@ -1167,7 +1216,7 @@ impl App {
                 let font = egui::TextStyle::Body.resolve(ui.style());
                 for (index, tab) in self.tabs.iter().enumerate() {
                     let active = index == self.active;
-                    let color = if active { BRIGHT } else { FAINT };
+                    let color = if active { theme().bright } else { theme().faint };
                     let text = ui.painter().layout_no_wrap(tab.title(), font.clone(), color);
                     let size = egui::vec2(text.size().x + 50.0, ui.spacing().interact_size.y.max(32.0));
                     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
@@ -1175,18 +1224,18 @@ impl App {
                     let how = ui.ctx().animate_bool_responsive(ui.id().with(tab.id), active);
                     let painter = ui.painter();
                     let fill = if hovered && !active {
-                        CONTROL
+                        theme().control
                     } else {
-                        BAR.lerp_to_gamma(BACKGROUND, how)
+                        theme().bar.lerp_to_gamma(theme().background, how)
                     };
                     painter.rect_filled(rect, 0.0, fill);
                     let line = egui::vec2(rect.width() * how, 2.0);
                     painter.rect_filled(
                         Rect::from_center_size(rect.center_top() + egui::vec2(0.0, 1.0), line),
                         0.0,
-                        ACCENT.gamma_multiply(how),
+                        theme().accent.gamma_multiply(how),
                     );
-                    painter.vline(rect.right() - 0.5, rect.y_range(), Stroke::new(1.0_f32, LINE));
+                    painter.vline(rect.right() - 0.5, rect.y_range(), Stroke::new(1.0_f32, theme().line));
                     let last = egui::Id::new("tab_in_view");
                     if active && ui.data(|data| data.get_temp::<u64>(last)) != Some(tab.id) {
                         ui.data_mut(|data| data.insert_temp(last, tab.id));
@@ -1200,7 +1249,7 @@ impl App {
                     let close = ui.interact(end, ui.id().with(("close", tab.id)), Sense::click());
                     let painter = ui.painter();
                     if close.hovered() {
-                        painter.rect_filled(end, 4.0, LINE);
+                        painter.rect_filled(end, 4.0, theme().line);
                     }
                     if tab.dirty() && !close.hovered() {
                         painter.circle_filled(end.center(), 4.0, color);
@@ -1238,8 +1287,8 @@ impl App {
         ui.vertical_centered(|ui| {
             ui.set_max_width(420.0);
             title_bar::logo(ui, 64.0);
-            ui.label(RichText::new("GoATS").size(30.0).strong().color(BRIGHT));
-            ui.label(RichText::new("Find Minecraft seeds by what is near spawn").color(FAINT));
+            ui.label(RichText::new("GoATS").size(30.0).strong().color(theme().bright));
+            ui.label(RichText::new("Find Minecraft seeds by what is near spawn").color(theme().faint));
             ui.add_space(18.0);
             let mut entry = |ui: &mut egui::Ui, text: &str, then: Action| {
                 let keys = shortcuts()
@@ -1255,21 +1304,21 @@ impl App {
                 );
                 let hover = ui.ctx().animate_bool_responsive(response.id, response.hovered());
                 let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
-                painter.rect_filled(rect, 4.0, CONTROL.gamma_multiply(hover));
+                painter.rect_filled(rect, 4.0, theme().control.gamma_multiply(hover));
                 let font = egui::TextStyle::Body.resolve(ui.style());
                 let keys = painter.text(
                     rect.right_center() - egui::vec2(12.0, 0.0),
                     Align2::RIGHT_CENTER,
                     keys,
                     egui::TextStyle::Small.resolve(ui.style()),
-                    FAINT,
+                    theme().faint,
                 );
                 painter.with_clip_rect(rect.with_max_x(keys.left() - 8.0)).text(
                     rect.left_center() + egui::vec2(12.0, 0.0),
                     Align2::LEFT_CENTER,
                     text,
                     font,
-                    TEXT.lerp_to_gamma(BRIGHT, hover),
+                    theme().text.lerp_to_gamma(theme().bright, hover),
                 );
                 if response.clicked() {
                     action = Some(then);
@@ -1287,7 +1336,7 @@ impl App {
             entry(ui, "Open a workspace\u{2026}", Action::Open);
             if !self.recent.is_empty() {
                 ui.add_space(14.0);
-                ui.label(RichText::new("RECENT").small().strong().color(FAINT));
+                ui.label(RichText::new("RECENT").small().strong().color(theme().faint));
                 for (index, path) in self.recent.iter().enumerate().take(5) {
                     let name = path.file_stem().unwrap_or(path.as_os_str()).to_string_lossy();
                     entry(ui, &name, Action::OpenRecent(index));
@@ -1311,7 +1360,7 @@ impl App {
         let mut accept = false;
         let modal = modal(ctx, "prompt").show(ctx, |ui| {
             ui.set_width(sizes::dialog_width(ctx, 400.0));
-            ui.label(RichText::new("Load filter code").strong().color(BRIGHT));
+            ui.label(RichText::new("Load filter code").strong().color(theme().bright));
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut prompt.text)
                     .hint_text("Paste a filter code")
@@ -1323,7 +1372,7 @@ impl App {
                 edit.request_focus();
             }
             if !prompt.error.is_empty() {
-                ui.colored_label(DANGER, &prompt.error);
+                ui.colored_label(theme().danger, &prompt.error);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let filled = !prompt.text.trim().is_empty();
@@ -1381,6 +1430,10 @@ impl App {
                 list.push((text.to_owned(), String::new(), action));
             }
         }
+        let themes = theme::THEMES.iter().enumerate();
+        list.extend(
+            themes.map(|(index, theme)| (format!("Theme: {}", theme.name), String::new(), Action::Theme(index))),
+        );
         if !running {
             let version = tab.version;
             let filters = FILTERS.into_iter().filter(|title| version >= first_version(title));
@@ -1479,7 +1532,7 @@ impl App {
                 .min_scrolled_height(height);
             area.show(ui, |ui| {
                 if list.is_empty() {
-                    ui.label(RichText::new("Nothing matches.").color(FAINT));
+                    ui.label(RichText::new("Nothing matches.").color(theme().faint));
                 }
                 for (index, (text, keys, action)) in list.iter().enumerate() {
                     let (rect, row) = ui.allocate_exact_size(
@@ -1492,19 +1545,25 @@ impl App {
                         row.scroll_to_me(None);
                     }
                     let fill = match (chosen, row.hovered()) {
-                        (true, _) => ACCENT.gamma_multiply(0.25),
-                        (false, true) => CONTROL,
+                        (true, _) => theme().accent.gamma_multiply(0.25),
+                        (false, true) => theme().control,
                         _ => Color32::TRANSPARENT,
                     };
                     let painter = ui.painter();
                     painter.rect_filled(rect, 4.0, fill);
                     let font = egui::TextStyle::Body.resolve(ui.style());
-                    let color = if chosen { BRIGHT } else { TEXT };
+                    let color = if chosen { theme().bright } else { theme().text };
                     let (left, right) = (rect.left_center(), rect.right_center());
                     painter.text(left + egui::vec2(8.0, 0.0), Align2::LEFT_CENTER, text, font, color);
                     let font = egui::TextStyle::Small.resolve(ui.style());
                     if !touch {
-                        painter.text(right - egui::vec2(8.0, 0.0), Align2::RIGHT_CENTER, keys, font, FAINT);
+                        painter.text(
+                            right - egui::vec2(8.0, 0.0),
+                            Align2::RIGHT_CENTER,
+                            keys,
+                            font,
+                            theme().faint,
+                        );
                     }
                     if row.clicked() {
                         picked = Some(*action);
@@ -1524,7 +1583,7 @@ impl App {
             ui.set_width(sizes::dialog_width(ctx, 380.0));
             match help {
                 Help::Shortcuts => {
-                    ui.label(RichText::new("Keyboard shortcuts").strong().color(BRIGHT));
+                    ui.label(RichText::new("Keyboard shortcuts").strong().color(theme().bright));
                     ui.add_space(6.0);
                     let mut rows: Vec<(String, &str)> = shortcuts()
                         .iter()
@@ -1540,7 +1599,7 @@ impl App {
                                 .spacing([24.0, 6.0])
                                 .show(ui, |ui| {
                                     for (keys, text) in rows {
-                                        ui.label(RichText::new(keys).monospace().color(BRIGHT));
+                                        ui.label(RichText::new(keys).monospace().color(theme().bright));
                                         ui.label(text);
                                         ui.end_row();
                                     }
@@ -1548,7 +1607,7 @@ impl App {
                         });
                 }
                 Help::About => {
-                    ui.label(RichText::new("GoATS").strong().color(BRIGHT));
+                    ui.label(RichText::new("GoATS").strong().color(theme().bright));
                     ui.label(format!("Minecraft seed finder, version {}", env!("CARGO_PKG_VERSION")));
                     ui.add_space(6.0);
                     ui.label(
@@ -1593,7 +1652,7 @@ impl App {
                     action = Some(Action::ToggleFilters);
                 }
                 if size != Size::Narrow {
-                    ui.label(RichText::new("Seed").color(FAINT));
+                    ui.label(RichText::new("Seed").color(theme().faint));
                 }
                 let edit = ui
                     .add(
@@ -1635,8 +1694,8 @@ impl App {
 /// A thin outline around a floating panel over the map.
 pub fn floating() -> egui::Frame {
     egui::Frame::new()
-        .fill(CARD.gamma_multiply(0.97))
-        .stroke(Stroke::new(1.0_f32, LINE))
+        .fill(theme().card.gamma_multiply(0.97))
+        .stroke(Stroke::new(1.0_f32, theme().line))
         .corner_radius(6)
         .inner_margin(egui::Margin::symmetric(12, 10))
 }

@@ -160,7 +160,7 @@ impl Tab {
                 (text, hint)
             }
         };
-        let label = ui.label(RichText::new(text).small().color(FAINT));
+        let label = ui.label(RichText::new(text).small().color(theme().faint));
         if !hint.is_empty() {
             label.on_hover_text(hint);
         }
