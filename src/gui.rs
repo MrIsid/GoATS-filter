@@ -1722,7 +1722,7 @@ impl App {
             .max_width(ctx.screen_rect().width() - 24.0)
             .show(ctx, |ui| {
                 if self.collections.is_empty() {
-                    ui.weak("Keep seeds here with the star next to a found seed, or start an empty collection.");
+                    ui.weak("Keep seeds here from the menu of a found seed, or start an empty collection.");
                 }
                 ui.horizontal_wrapped(|ui| {
                     for (index, collection) in self.collections.iter().enumerate() {
@@ -1853,7 +1853,20 @@ impl App {
 
     /// One frame of the self test: start, search, map, each ending with a screenshot.
     fn self_test_step(&mut self, ctx: &egui::Context) -> Result<(), String> {
-        const NAMES: [&str; 4] = ["1-start", "2-results", "3-map", "4-reopened"];
+        const NAMES: [&str; 8] = [
+            "1-start",
+            "2-results",
+            "3-map",
+            "4-reopened",
+            "5-phone-filters",
+            "6-phone-map",
+            "7-phone-seeds",
+            "8-tablet",
+        ];
+        let size = |width, height| {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(width, height)));
+        };
         ctx.request_repaint();
         let shot = ctx.input(|i| {
             i.events.iter().find_map(|event| match event {
@@ -1891,6 +1904,14 @@ impl App {
             return Ok(());
         }
         let Some(image) = shot else { return Ok(()) };
+        let expected = match test.step / 2 {
+            0..=3 => Size::Wide,
+            4..=6 => Size::Narrow,
+            _ => Size::Medium,
+        };
+        if self.size != expected {
+            return Err(format!("the window is {:?} instead of {expected:?}", self.size));
+        }
         save_png(&test.dir.join(format!("{}.png", NAMES[test.step / 2])), &image)?;
         // The title bar and the bottom of the filter panel must be dark on every system.
         for (x, y) in [(image.width() / 2, 4), (4, image.height() - 4)] {
@@ -1947,6 +1968,16 @@ impl App {
                 if self.tabs.len() != 2 || text(after) != text(before) {
                     return Err("the reopened workspace differs from the saved one".into());
                 }
+            }
+            8 => {
+                size(390.0, 700.0);
+                self.screen = Screen::Filters;
+            }
+            10 => self.screen = Screen::Map,
+            12 => self.screen = Screen::Seeds,
+            14 => {
+                size(820.0, 700.0);
+                self.drawer_open = true;
             }
             _ => self.finish_self_test(ctx, Ok(())),
         }

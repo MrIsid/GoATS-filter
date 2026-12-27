@@ -8,6 +8,7 @@ use egui::{Align2, Color32, Rect, RichText, Sense, Stroke};
 /// Below these widths, in points, the window is narrow or medium.
 const NARROW: f32 = 600.0;
 const MEDIUM: f32 = 1000.0;
+const LOW: f32 = 480.0;
 /// Lower than this, the head of the filter list scrolls away with the list.
 const SHORT: f32 = 520.0;
 
@@ -19,9 +20,11 @@ pub enum Size {
 }
 
 impl Size {
-    pub fn of(width: f32) -> Size {
-        match width {
+    pub fn of(window: egui::Vec2) -> Size {
+        match window.x {
             w if w < NARROW => Size::Narrow,
+            // A phone on its side is wide enough for panels but not high enough.
+            w if w < MEDIUM && window.y < LOW => Size::Narrow,
             w if w < MEDIUM => Size::Medium,
             _ => Size::Wide,
         }
@@ -84,7 +87,7 @@ pub fn amount<N: egui::emath::Numeric>(ui: &mut egui::Ui, value: &mut N, range: 
 impl App {
     /// Picks the arrangement and the size of the controls for the window as it is now.
     pub(super) fn fit(&mut self, ctx: &egui::Context) {
-        self.size = Size::of(ctx.screen_rect().width());
+        self.size = Size::of(ctx.screen_rect().size());
         self.touched |= ctx.input(|input| input.any_touches());
         let large = self.touched || self.size == Size::Narrow;
         if large != self.large_controls {
@@ -274,7 +277,7 @@ impl App {
     fn narrow_top_ui(&mut self, ui: &mut egui::Ui) -> Option<Action> {
         let mut action = None;
         ui.horizontal(|ui| {
-            if quiet_button(ui, true, "\u{2630}")
+            if quiet_button(ui, true, RichText::new("\u{2630}").size(20.0))
                 .on_hover_text("All commands")
                 .clicked()
             {
@@ -387,9 +390,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn widths_of_common_screens() {
-        assert_eq!(Size::of(390.0), Size::Narrow);
-        assert_eq!(Size::of(820.0), Size::Medium);
-        assert_eq!(Size::of(1280.0), Size::Wide);
+    fn common_screens_get_their_arrangement() {
+        let size = |width, height| Size::of(egui::vec2(width, height));
+        assert_eq!(size(390.0, 844.0), Size::Narrow);
+        assert_eq!(size(844.0, 390.0), Size::Narrow);
+        assert_eq!(size(820.0, 1180.0), Size::Medium);
+        assert_eq!(size(1280.0, 860.0), Size::Wide);
     }
 }

@@ -563,8 +563,20 @@ impl MapView {
             lead(ui);
             {
                 let before = self.nether;
-                ui.selectable_value(&mut self.nether, false, "Overworld");
-                ui.selectable_value(&mut self.nether, true, "Nether");
+                let mut choices = |ui: &mut egui::Ui| {
+                    ui.selectable_value(&mut self.nether, false, "Overworld").clicked()
+                        | ui.selectable_value(&mut self.nether, true, "Nether").clicked()
+                };
+                if narrow {
+                    let name = if before { "Nether" } else { "Overworld" };
+                    ui.menu_button(format!("{name} \u{23F7}"), |ui| {
+                        if choices(ui) {
+                            ui.close_menu();
+                        }
+                    });
+                } else {
+                    choices(ui);
+                }
                 if self.nether != before {
                     // The marker belongs to the map that was left.
                     self.selected = None;
@@ -637,25 +649,33 @@ impl MapView {
     /// The buttons over the right edge of a narrow map.
     fn floating_ui(&mut self, ui: &mut egui::Ui, map: egui::Rect) {
         let place = egui::Rect::from_min_max(egui::pos2(map.right() - 54.0, map.top() + 10.0), map.max);
-        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(place));
+        let layout = egui::Layout::top_down(egui::Align::Center);
+        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(place).layout(layout));
         ui.spacing_mut().item_spacing.y = 6.0;
-        ui.spacing_mut().button_padding.x = 0.0;
-        let button = |text: &str| {
-            egui::Button::new(egui::RichText::new(text).size(20.0))
+        ui.spacing_mut().button_padding = egui::Vec2::splat(10.0);
+        let framed = |button: egui::Button<'static>| {
+            button
                 .fill(super::CARD)
                 .stroke(egui::Stroke::new(1.0_f32, super::LINE))
                 .min_size(egui::vec2(44.0, 44.0))
         };
-        if ui.add(button("+")).clicked() {
+        let sign = |text: &str| framed(egui::Button::new(egui::RichText::new(text).size(20.0)));
+        let picture = |kind: Kind| {
+            let size = egui::vec2(24.0, 24.0);
+            let image = egui::Image::from_texture(egui::load::SizedTexture::new(self.icon(kind).id(), size));
+            framed(egui::Button::image(image.fit_to_exact_size(size)))
+        };
+        let (spawn, kinds) = (picture(Kind::Spawn), picture(Kind::Village));
+        if ui.add(sign("+")).clicked() {
             self.zoom_by(0.5);
         }
-        if ui.add(button("−")).clicked() {
+        if ui.add(sign("−")).clicked() {
             self.zoom_by(2.0);
         }
-        if ui.add(button("\u{2302}")).on_hover_text("World spawn").clicked() {
+        if ui.add(spawn).on_hover_text("World spawn").clicked() {
             self.fly_to_spawn();
         }
-        egui::menu::menu_custom_button(ui, button("\u{2630}"), |ui| {
+        egui::menu::menu_custom_button(ui, kinds, |ui| {
             let height = ui.ctx().screen_rect().height() * 0.6;
             egui::ScrollArea::vertical()
                 .max_height(height)
@@ -1003,6 +1023,8 @@ impl MapView {
                     }
                 });
             });
+            // The rest is text: lines need no room for a finger.
+            ui.spacing_mut().interact_size.y = 18.0;
             ui.horizontal_wrapped(|ui| {
                 ui.weak(format!("Chunk {}, {}", x >> 4, z >> 4));
                 ui.weak("\u{00B7}");

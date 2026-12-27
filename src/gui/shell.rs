@@ -62,7 +62,7 @@ pub fn shortcuts() -> Vec<(egui::KeyboardShortcut, Action, &'static str)> {
     vec![
         (command_shift(Key::P), Action::Palette, "All commands"),
         (command_shift(Key::S), Action::SaveAs, "Save the workspace as"),
-        (command_shift(Key::C), Action::Collections, "Show or hide collections"),
+        (command_shift(Key::L), Action::Collections, "Show or hide collections"),
         (command(Key::N), Action::New, "New workspace"),
         (command(Key::O), Action::Open, "Open a workspace"),
         (command(Key::S), Action::Save, "Save the workspace"),
@@ -773,7 +773,8 @@ impl Tab {
                     let mono = egui::TextStyle::Monospace.resolve(ui.style());
                     let small = egui::TextStyle::Small.resolve(ui.style());
                     let left = rect.left_center() + egui::vec2(12.0, 0.0);
-                    clipped.text(left - egui::vec2(0.0, 11.0), Align2::LEFT_CENTER, seed, mono, BRIGHT);
+                    let up = if found.details.is_empty() { 0.0 } else { 11.0 };
+                    clipped.text(left - egui::vec2(0.0, up), Align2::LEFT_CENTER, seed, mono, BRIGHT);
                     clipped.text(
                         left + egui::vec2(0.0, 11.0),
                         Align2::LEFT_CENTER,
@@ -783,7 +784,7 @@ impl Tab {
                     );
                     let mut corner = ui.new_child(egui::UiBuilder::new().max_rect(more).id_salt(found.seed));
                     corner.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
-                    corner.menu_button("\u{22EE}", |ui| {
+                    corner.menu_button("\u{2022}\u{2022}\u{2022}", |ui| {
                         if ui.button("Copy seed").clicked() {
                             ctx.copy_text(found.seed.to_string());
                             ui.close_menu();
@@ -1233,10 +1234,11 @@ impl App {
         let frame = egui::Frame::popup(&ctx.style()).inner_margin(8);
         let window = egui::Modal::new(id).area(area).frame(frame).show(ctx, |ui| {
             ui.set_width(sizes::dialog_width(ctx, 480.0));
+            let touch = is_touch(ui);
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut palette.text)
                     .hint_text("Type a command or a seed")
-                    .margin(egui::vec2(8.0, 6.0))
+                    .margin(egui::vec2(8.0, if touch { 12.0 } else { 6.0 }))
                     .desired_width(f32::INFINITY),
             );
             if edit.changed() {
@@ -1275,7 +1277,9 @@ impl App {
                     let (left, right) = (rect.left_center(), rect.right_center());
                     painter.text(left + egui::vec2(8.0, 0.0), Align2::LEFT_CENTER, text, font, color);
                     let font = egui::TextStyle::Small.resolve(ui.style());
-                    painter.text(right - egui::vec2(8.0, 0.0), Align2::RIGHT_CENTER, keys, font, FAINT);
+                    if !touch {
+                        painter.text(right - egui::vec2(8.0, 0.0), Align2::RIGHT_CENTER, keys, font, FAINT);
+                    }
                     if row.clicked() {
                         picked = Some(*action);
                     }
@@ -1364,7 +1368,7 @@ impl App {
                             .font(egui::TextStyle::Monospace)
                             .margin(egui::vec2(6.0, if is_touch(ui) { 12.0 } else { 3.0 }))
                             .desired_width(if size == Size::Narrow {
-                                (ui.available_width() - 204.0).max(80.0)
+                                (ui.available_width() - 150.0).max(80.0)
                             } else {
                                 170.0
                             }),
