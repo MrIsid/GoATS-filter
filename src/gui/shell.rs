@@ -1350,6 +1350,8 @@ impl App {
             })
             .map(|(keys, action, text)| (text.to_owned(), ctx.format_shortcut(&keys), action))
             .collect();
+        // The usual next step first.
+        list.sort_by_key(|(_, _, action)| !matches!(action, Action::Start | Action::Stop));
         for (on, text, action) in [
             (found, "Copy all seeds", Action::CopySeeds),
             (found, "Export seeds", Action::ExportSeeds),
@@ -1455,7 +1457,11 @@ impl App {
             edit.request_focus();
             ui.spacing_mut().item_spacing.y = 1.0;
             let height = (ctx.screen_rect().height() - 180.0).clamp(80.0, 380.0);
-            egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
+            // Without a minimum, a long list opens only a row or two high.
+            let area = egui::ScrollArea::vertical()
+                .max_height(height)
+                .min_scrolled_height(height);
+            area.show(ui, |ui| {
                 if list.is_empty() {
                     ui.label(RichText::new("Nothing matches.").color(FAINT));
                 }
