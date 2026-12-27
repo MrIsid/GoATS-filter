@@ -1525,7 +1525,9 @@ impl App {
         }
         if let Some((seed, mc_version)) = inspect.filter(|(seed, _)| tab.map.as_ref().is_some_and(|m| m.seed != *seed))
         {
-            tab.inspect(ctx, seed, Some(mc_version));
+            // Another seed typed over one that follows the version of the form follows it as well.
+            let follows = tab.map.as_ref().is_some_and(|map| map.follows_version);
+            tab.inspect(ctx, seed, (!follows).then_some(mc_version));
         }
         // The toolbar has no close button of its own: hiding is in the View menu and on Ctrl+M.
         action
