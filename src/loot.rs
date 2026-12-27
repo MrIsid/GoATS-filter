@@ -133,13 +133,20 @@ fn between(rng: &mut JavaRng, min: i32, max: i32) -> i32 {
     }
 }
 
-fn enchant(rng: &mut JavaRng, item: &str, later: bool) -> (&'static str, i32) {
+/// The enchantments an item can get, each as likely as the others, with their highest level.
+pub(crate) fn enchantments(item: &str, mc_version: i32) -> Vec<(&'static str, i32)> {
     let class = item_class(item);
-    let fitting: Vec<_> = ENCHANTMENTS
+    let later = mc_version >= mc::MC_1_21_11;
+    ENCHANTMENTS
         .iter()
         .filter(|(_, _, items)| (later || items & LATER == 0) && (class == BOOK || items & class != 0))
-        .collect();
-    let &(name, max_level, _) = fitting[rng.next_int(fitting.len() as i32) as usize];
+        .map(|&(name, max_level, _)| (name, max_level))
+        .collect()
+}
+
+fn enchant(rng: &mut JavaRng, item: &str, mc_version: i32) -> (&'static str, i32) {
+    let fitting = enchantments(item, mc_version);
+    let (name, max_level) = fitting[rng.next_int(fitting.len() as i32) as usize];
     (name, between(rng, 1, max_level))
 }
 
@@ -176,7 +183,7 @@ pub fn roll(table: Table, loot_table_seed: i64, mc_version: i32) -> Vec<Stack> {
                 Then::Single => {}
                 Then::Stack(min, max) => stack.count = between(&mut rng, min, max),
                 Then::Enchanted => {
-                    stack.enchant = Some(enchant(&mut rng, item, mc_version >= mc::MC_1_21_11));
+                    stack.enchant = Some(enchant(&mut rng, item, mc_version));
                     if item == "book" {
                         stack.item = "enchanted_book";
                     }

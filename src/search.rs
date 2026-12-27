@@ -10,13 +10,13 @@ use crate::rng::MASK48;
 use crate::seedinfo::write_seed_info;
 
 /// How many world seeds to try on one structure seed before giving up on it.
-const BIOME_FAIL_LIMIT: u32 = 100;
+pub(crate) const BIOME_FAIL_LIMIT: u32 = 100;
 
 /// xoshiro256** seeded through splitmix64; one independent stream per thread.
-struct SeedSource([u64; 4]);
+pub(crate) struct SeedSource([u64; 4]);
 
 impl SeedSource {
-    fn new(mut state: u64) -> Self {
+    pub(crate) fn new(mut state: u64) -> Self {
         let mut next = || {
             state = state.wrapping_add(0x9e3779b97f4a7c15);
             let mut z = state;
@@ -27,7 +27,7 @@ impl SeedSource {
         SeedSource([next(), next(), next(), next()])
     }
 
-    fn next(&mut self) -> u64 {
+    pub(crate) fn next(&mut self) -> u64 {
         let s = &mut self.0;
         let result = s[1].wrapping_mul(5).rotate_left(7).wrapping_mul(9);
         let t = s[1] << 17;
@@ -58,6 +58,8 @@ pub struct Control {
     pub stop: AtomicBool,
     /// Seeds run through the filters so far (updated in batches).
     pub checked: AtomicU64,
+    /// Structure seeds (lower 48 bits) tried so far.
+    pub structure_seeds: AtomicU64,
     /// Run the search threads below normal priority, for a program with a window.
     pub background: bool,
 }
@@ -136,11 +138,15 @@ fn worker<F: FnMut(i64, &SeedInfo) -> std::io::Result<()>>(
     let mut biome_fails = 0;
     let (mut checked, mut exhausted) = (0u64, 0u64);
     let mut reported = 0u64;
+    let mut structure_seeds = 0u64;
 
     while !done.load(Ordering::Relaxed) && !control.stop.load(Ordering::Relaxed) {
         if checked - reported >= PROGRESS_BATCH {
             control.checked.fetch_add(checked - reported, Ordering::Relaxed);
             reported = checked;
+            control
+                .structure_seeds
+                .fetch_add(std::mem::take(&mut structure_seeds), Ordering::Relaxed);
         }
         let random = source.next();
         checked += 1;
@@ -150,6 +156,7 @@ fn worker<F: FnMut(i64, &SeedInfo) -> std::io::Result<()>>(
             None => {
                 let lower48 = (random & MASK48) as i64;
                 info = SeedInfo::default();
+                structure_seeds += 1;
                 if !structure_filter(lower48, &mut info, filter) {
                     exhausted += 65536;
                     continue;
@@ -204,6 +211,7 @@ fn worker<F: FnMut(i64, &SeedInfo) -> std::io::Result<()>>(
     control
         .checked
         .fetch_add(checked.saturating_sub(reported), Ordering::Relaxed);
+    control.structure_seeds.fetch_add(structure_seeds, Ordering::Relaxed);
     (checked, exhausted)
 }
 

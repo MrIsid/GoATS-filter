@@ -70,8 +70,8 @@ pub fn bt_loot_table_seed(seed: i64, bt_pos: Pos, mc_version: i32) -> i64 {
 }
 
 // Rows are [weight, min, max].
-const INGOT_POOL: [[i32; 3]; 3] = [[20, 1, 4], [10, 1, 4], [5, 1, 2]]; // iron, gold, TNT
-const GEM_POOL: [[i32; 3]; 3] = [[5, 4, 8], [5, 1, 2], [5, 1, 5]]; // emerald, diamond, prismarine
+pub(crate) const INGOT_POOL: [[i32; 3]; 3] = [[20, 1, 4], [10, 1, 4], [5, 1, 2]]; // iron, gold, TNT
+pub(crate) const GEM_POOL: [[i32; 3]; 3] = [[5, 4, 8], [5, 1, 2], [5, 1, 5]]; // emerald, diamond, prismarine
 
 /// Rolls the chest contents. Loot rolling uses java.util.Random in every version.
 pub fn bt_roll_loot(loot_table_seed: i64) -> BtLoot {

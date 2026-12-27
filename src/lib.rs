@@ -2,6 +2,7 @@
 //! using the Cubiomes C library for biome and structure generation.
 
 pub mod cubiomes;
+pub mod estimate;
 pub mod filter;
 pub mod filters;
 pub mod logic;
