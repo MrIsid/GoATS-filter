@@ -412,7 +412,8 @@ impl MapView {
             .unwrap_or(256)
     }
 
-    fn receive(&mut self) {
+    /// Takes in what the threads have worked out since the last call.
+    pub fn receive(&mut self) {
         while let Ok(done) = self.results.try_recv() {
             match done {
                 Done::Biomes(job, biomes) => {
@@ -617,7 +618,7 @@ impl MapView {
 
     /// For each kind on the part of the map drawn so far, the one closest to spawn and its distance.
     pub fn nearest(&self) -> Vec<(Kind, Pos, f32)> {
-        let spawn = self.spawn.unwrap_or_default();
+        let Some(spawn) = self.spawn else { return Vec::new() };
         let scale = if self.nether { 8.0 } else { 1.0 };
         let mut best: HashMap<Kind, (Pos, f32)> = HashMap::new();
         let areas = self

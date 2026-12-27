@@ -1392,7 +1392,12 @@ impl App {
 
     /// The command list under the top edge: type to narrow it, or type a seed.
     pub(super) fn palette_ui(&mut self, ctx: &egui::Context) -> Option<Action> {
-        let commands = self.palette.is_some().then(|| self.commands(ctx))?;
+        self.palette.as_ref()?;
+        // The map may not be on the screen, and the list needs the spawn point.
+        if let Some(map) = &mut self.tabs[self.active].map {
+            map.receive();
+        }
+        let commands = self.commands(ctx);
         let palette = self.palette.as_mut()?;
         let words: Vec<String> = palette
             .text
