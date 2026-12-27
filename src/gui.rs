@@ -1,4 +1,4 @@
-//! The desktop window: a form for the filters, a start/stop button and the list of found seeds.
+//! The desktop window: workspaces with their filters, searches, found seeds and maps.
 
 use std::cell::{Cell, RefCell};
 use std::hash::{Hash, Hasher};
@@ -9,6 +9,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 mod icons;
 mod map;
+mod shell;
 mod workspace;
 
 use eframe::egui;
@@ -16,12 +17,15 @@ use goats::cubiomes::Pos;
 use goats::filter::{version_name, version_number, Filter, SeedInfo};
 use goats::search::{self, Control};
 use map::MapView;
+use shell::{group, section, Help, Look, Prompt, Question};
 use workspace::{Collection, Entry, Saved, SavedRun, SavedSeed};
 
 const CODE_KEY: &str = "filter_code";
 const THREADS_KEY: &str = "threads";
 const SESSION_KEY: &str = "session";
 const COLLECTIONS_KEY: &str = "collections";
+const RECENT_KEY: &str = "recent_files";
+const PANELS_KEY: &str = "panels";
 /// The ending of workspace files.
 const EXTENSION: &str = "goats";
 const FIRST_VERSION: i64 = 7;
@@ -82,17 +86,14 @@ struct Tab {
     filter: Filter,
     version: i64,
     unlimited: bool,
-    code_input: String,
-    /// The seed typed into the seed box, and the one typed over the map.
-    seed_input: String,
+    /// The text of the seed field over the map.
     map_seed: String,
     message: String,
     run: Option<Run>,
     map: Option<MapView>,
-    /// False while the map panel slides shut.
     map_open: bool,
-    /// Set by the Export button of the seed list, until the window opens the dialog.
-    export: bool,
+    /// Set by a new search: the first seed it finds opens on the map, if no map was opened before.
+    show_first: bool,
 }
 
 /// What the open file dialog is for.
@@ -110,6 +111,14 @@ pub struct App {
     threads: usize,
     collections: Vec<Collection>,
     collections_open: bool,
+    filters_open: bool,
+    seeds_open: bool,
+    /// The text of the field that narrows the filter list.
+    filter_query: String,
+    /// Workspace files opened or saved lately, newest first.
+    recent: Vec<PathBuf>,
+    prompt: Option<Prompt>,
+    help: Option<Help>,
     /// The collection shown in the collections window.
     collection: usize,
     /// True after the first click on Delete, which a second click confirms.
@@ -247,59 +256,67 @@ fn describe(info: &SeedInfo, filter: &Filter) -> String {
     parts.join("   ")
 }
 
-const ACCENT: egui::Color32 = egui::Color32::from_rgb(52, 211, 153);
-const DANGER: egui::Color32 = egui::Color32::from_rgb(244, 91, 105);
-const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(14, 16, 21);
-const CARD: egui::Color32 = egui::Color32::from_rgb(25, 28, 36);
-const CONTROL: egui::Color32 = egui::Color32::from_rgb(40, 45, 57);
+const ACCENT: egui::Color32 = egui::Color32::from_rgb(78, 190, 128);
+const DANGER: egui::Color32 = egui::Color32::from_rgb(224, 92, 92);
+const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(24, 24, 26);
+/// Panels beside the map.
+const CARD: egui::Color32 = egui::Color32::from_rgb(31, 31, 34);
+/// The menu, tab and status bars.
+const BAR: egui::Color32 = egui::Color32::from_rgb(37, 37, 41);
+const CONTROL: egui::Color32 = egui::Color32::from_rgb(52, 52, 57);
+/// Lines between panels.
+const LINE: egui::Color32 = egui::Color32::from_rgb(58, 58, 64);
+const FAINT: egui::Color32 = egui::Color32::from_rgb(140, 140, 148);
+const TEXT: egui::Color32 = egui::Color32::from_rgb(200, 200, 206);
+const BRIGHT: egui::Color32 = egui::Color32::from_rgb(236, 236, 240);
 
-/// The window's look: dark, rounded, one accent colour, short animations.
+/// The window's look: neutral greys, one accent colour, short animations.
 fn apply_theme(ctx: &egui::Context) {
     use egui::{Color32, CornerRadius, FontId, Stroke, TextStyle};
     let mut style = (*ctx.style()).clone();
     style.text_styles = [
-        (TextStyle::Heading, FontId::proportional(21.0)),
-        (TextStyle::Body, FontId::proportional(15.0)),
-        (TextStyle::Button, FontId::proportional(15.0)),
-        (TextStyle::Monospace, FontId::monospace(14.0)),
+        (TextStyle::Heading, FontId::proportional(17.0)),
+        (TextStyle::Body, FontId::proportional(14.0)),
+        (TextStyle::Button, FontId::proportional(14.0)),
+        (TextStyle::Monospace, FontId::monospace(13.0)),
         (TextStyle::Small, FontId::proportional(12.0)),
     ]
     .into();
-    style.spacing.item_spacing = egui::vec2(10.0, 8.0);
-    style.spacing.button_padding = egui::vec2(12.0, 5.0);
-    style.spacing.interact_size.y = 28.0;
-    style.animation_time = 0.2;
+    style.spacing.item_spacing = egui::vec2(8.0, 6.0);
+    style.spacing.button_padding = egui::vec2(8.0, 3.0);
+    style.spacing.interact_size.y = 24.0;
+    style.spacing.window_margin = egui::Margin::same(16);
+    style.spacing.menu_margin = egui::Margin::same(5);
+    style.animation_time = 0.12;
 
     let v = &mut style.visuals;
     *v = egui::Visuals::dark();
     v.panel_fill = BACKGROUND;
     v.window_fill = CARD;
-    v.extreme_bg_color = Color32::from_rgb(9, 10, 13);
-    v.selection.bg_fill = ACCENT.gamma_multiply(0.3);
+    v.window_stroke = Stroke::new(1.0_f32, LINE);
+    v.extreme_bg_color = Color32::from_rgb(20, 20, 22);
+    v.faint_bg_color = Color32::from_rgb(28, 28, 31);
+    v.selection.bg_fill = ACCENT.gamma_multiply(0.25);
     v.selection.stroke = Stroke::new(1.0_f32, ACCENT);
     v.hyperlink_color = ACCENT;
-    v.window_corner_radius = CornerRadius::same(12);
-    v.menu_corner_radius = CornerRadius::same(10);
-    let text = Color32::from_rgb(214, 219, 230);
+    v.window_corner_radius = CornerRadius::same(8);
+    v.menu_corner_radius = CornerRadius::same(6);
+    let hover = Color32::from_rgb(66, 66, 72);
     for (widget, fill, outline) in [
-        (&mut v.widgets.noninteractive, CARD, Color32::from_rgb(38, 42, 53)),
-        (&mut v.widgets.inactive, CONTROL, Color32::from_rgb(64, 71, 88)),
-        (
-            &mut v.widgets.hovered,
-            Color32::from_rgb(52, 59, 75),
-            ACCENT.gamma_multiply(0.7),
-        ),
-        (&mut v.widgets.active, Color32::from_rgb(62, 70, 89), ACCENT),
-        (&mut v.widgets.open, CONTROL, ACCENT.gamma_multiply(0.7)),
+        (&mut v.widgets.noninteractive, CARD, LINE),
+        (&mut v.widgets.inactive, CONTROL, Color32::TRANSPARENT),
+        (&mut v.widgets.hovered, hover, Color32::from_rgb(90, 90, 98)),
+        (&mut v.widgets.active, Color32::from_rgb(76, 76, 83), ACCENT),
+        (&mut v.widgets.open, hover, Color32::from_rgb(90, 90, 98)),
     ] {
-        widget.corner_radius = CornerRadius::same(8);
+        widget.corner_radius = CornerRadius::same(4);
         widget.bg_fill = fill;
         widget.weak_bg_fill = fill;
         widget.bg_stroke = Stroke::new(1.0_f32, outline);
-        widget.fg_stroke = Stroke::new(1.0_f32, text);
+        widget.fg_stroke = Stroke::new(1.0_f32, TEXT);
         widget.expansion = 0.0;
     }
-    v.widgets.noninteractive.fg_stroke.color = Color32::from_rgb(170, 177, 192);
+    v.widgets.hovered.fg_stroke.color = BRIGHT;
     // Text is read, not selected; seeds have Copy buttons.
     style.interaction.selectable_labels = false;
     // Always dark: without this the window follows the system and turns white on a light desktop.
@@ -316,7 +333,7 @@ fn card() -> egui::Frame {
 
 /// A sliding on/off switch.
 fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
-    let size = egui::vec2(36.0, 20.0);
+    let size = egui::vec2(28.0, 16.0);
     let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
     if response.clicked() {
         *on = !*on;
@@ -340,9 +357,14 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
         };
         let grow = if response.hovered() { 1.0 } else { 0.0 };
         ui.painter()
-            .circle_filled(egui::pos2(x, rect.center().y), radius - 3.0 + grow, knob);
+            .circle_filled(egui::pos2(x, rect.center().y), radius - 3.0 + grow * 0.7, knob);
     }
     response
+}
+
+/// A window in the middle that everything else waits for.
+fn modal(ctx: &egui::Context, id: &str) -> egui::Modal {
+    egui::Modal::new(egui::Id::new(id)).frame(egui::Frame::popup(&ctx.style()).inner_margin(16))
 }
 
 /// A cell of a drop-down list: filled on hover, in the accent colour when chosen.
@@ -402,32 +424,38 @@ fn short_time(seconds: f64) -> String {
     }
 }
 
-/// A large rounded button in a solid colour.
+/// The one coloured button of a panel, as wide as the panel.
 fn primary_button(ui: &mut egui::Ui, text: &str, color: egui::Color32) -> egui::Response {
-    ui.add(
-        egui::Button::new(egui::RichText::new(text).strong().color(BACKGROUND))
-            .fill(color)
-            .corner_radius(18)
-            .min_size(egui::vec2(150.0, 36.0)),
-    )
-}
-
-/// One figure of the running search, with its caption.
-fn stat(ui: &mut egui::Ui, caption: &str, value: String) {
-    card().show(ui, |ui| {
-        ui.vertical(|ui| {
-            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            ui.spacing_mut().item_spacing.y = 0.0;
-            ui.label(egui::RichText::new(caption).small().weak());
-            ui.label(egui::RichText::new(value).strong().size(17.0));
-        });
-    });
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
+    let hover = ui.ctx().animate_bool_responsive(response.id, response.hovered());
+    let color = ui
+        .ctx()
+        .animate_value_with_time(response.id.with("hue"), f32::from(color == DANGER), 0.15);
+    let color = ACCENT
+        .lerp_to_gamma(DANGER, color)
+        .lerp_to_gamma(egui::Color32::WHITE, 0.12 * hover);
+    let rect = if response.is_pointer_button_down_on() {
+        rect.shrink(1.0)
+    } else {
+        rect
+    };
+    ui.painter().rect_filled(rect, 5.0, color);
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        text,
+        egui::FontId::proportional(14.5),
+        egui::Color32::from_rgb(12, 20, 15),
+    );
+    response
 }
 
 fn number(ui: &mut egui::Ui, label: &str, value: &mut i32, range: std::ops::RangeInclusive<i32>) {
     ui.horizontal(|ui| {
-        ui.add(egui::DragValue::new(value).range(range).clamp_existing_to_range(false));
         ui.label(label);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add(egui::DragValue::new(value).range(range).clamp_existing_to_range(false));
+        });
     });
 }
 
@@ -439,8 +467,8 @@ fn bit(ui: &mut egui::Ui, mask: &mut i32, bit: i32, label: &str) {
 }
 
 fn flags(ui: &mut egui::Ui, title: &str, mask: &mut i32, items: &[(i32, &str)]) {
+    ui.label(title);
     ui.horizontal_wrapped(|ui| {
-        ui.label(title);
         for &(b, label) in items {
             bit(ui, mask, b, label);
         }
@@ -450,30 +478,29 @@ fn flags(ui: &mut egui::Ui, title: &str, mask: &mut i32, items: &[(i32, &str)]) 
 fn quadrants(ui: &mut egui::Ui, mask: &mut i32) {
     flags(
         ui,
-        "Quadrants:",
+        "Quadrants",
         mask,
         &[(0, "-X -Z"), (2, "+X -Z"), (1, "-X +Z"), (3, "+X +Z")],
     );
 }
 
 fn loot(ui: &mut egui::Ui, items: &mut [(&str, &mut i32, i32)]) {
-    ui.label("Minimum loot:");
+    ui.label("Minimum loot");
     // Each filter's grid needs its own id, or they overwrite each other's column widths.
     let id = ui.id().with(("loot", items.first().map(|item| &*item.1 as *const i32)));
-    egui::Grid::new(id).num_columns(3).show(ui, |ui| {
+    egui::Grid::new(id).num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
         for (i, (label, value, max)) in items.iter_mut().enumerate() {
             ui.horizontal(|ui| {
                 ui.add(egui::DragValue::new(*value).range(0..=*max));
                 ui.label(*label);
             });
-            if i % 3 == 2 {
+            if i % 2 == 1 {
                 ui.end_row();
             }
         }
     });
 }
 
-/// A filter's checkbox; its settings are shown below it while it is switched on.
 /// The first minor version that has the structure a filter looks for.
 fn first_version(title: &str) -> i64 {
     match title {
@@ -482,53 +509,6 @@ fn first_version(title: &str) -> i64 {
         "Zero cycle tower" => 9,
         _ => FIRST_VERSION,
     }
-}
-
-/// A filter's checkbox and, when it is on, its settings. Filters the version cannot have are switched off.
-fn section(
-    ui: &mut egui::Ui,
-    version: i64,
-    title: &str,
-    hint: &str,
-    enabled: &mut bool,
-    body: impl FnOnce(&mut egui::Ui),
-) {
-    let first = first_version(title);
-    if version < first {
-        *enabled = false;
-        card()
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.add_enabled_ui(false, |ui| {
-                    ui.horizontal(|ui| {
-                        toggle(ui, &mut false);
-                        ui.label(title);
-                    });
-                });
-            })
-            .response
-            .on_hover_text(format!("Needs Minecraft 1.{first} or later."));
-        return;
-    }
-    let how_open = ui.ctx().animate_bool(ui.id().with(title), *enabled);
-    let outline = egui::Stroke::new(1.0_f32, ACCENT.gamma_multiply(0.6 * how_open));
-    card().stroke(outline).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.horizontal(|ui| {
-            toggle(ui, enabled).on_hover_text(hint);
-            let name = ui.add(egui::Label::new(egui::RichText::new(title).strong()).sense(egui::Sense::click()));
-            if name.on_hover_text(hint).clicked() {
-                *enabled = !*enabled;
-            }
-        });
-        // The settings fade in and out with the switch.
-        if how_open > 0.0 {
-            ui.scope(|ui| {
-                ui.set_opacity(how_open);
-                ui.add_enabled_ui(*enabled, body);
-            });
-        }
-    });
 }
 
 impl Tab {
@@ -757,67 +737,17 @@ impl Tab {
         }
     }
 
-    fn filters_ui(&mut self, ui: &mut egui::Ui, threads: &mut usize) {
-        let v = self.version;
+    fn filters_ui(&mut self, ui: &mut egui::Ui, query: &str) {
+        let v = &Look {
+            version: self.version,
+            filter: self.filter.clone(),
+            query: query.trim().to_lowercase(),
+        };
         let f = &mut self.filter;
-
-        ui.horizontal(|ui| {
-            ui.label("Minecraft version");
-            // Not a ComboBox: the bar of its list lies over the entries.
-            let button =
-                ui.add(egui::Button::new(format!("{}   \u{23F7}", version_name(v))).min_size(egui::vec2(96.0, 0.0)));
-            let popup = ui.make_persistent_id("minecraft_version");
-            if button.clicked() {
-                ui.memory_mut(|memory| memory.toggle_popup(popup));
-            }
-            let close = egui::PopupCloseBehavior::CloseOnClickOutside;
-            egui::popup_below_widget(ui, popup, &button, close, |ui| {
-                ui.set_min_width(150.0);
-                ui.spacing_mut().item_spacing = egui::vec2(0.0, 2.0);
-                // A bar with a lane of its own, beside the entries.
-                ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
-                ui.spacing_mut().scroll.bar_width = 6.0;
-                ui.spacing_mut().scroll.bar_outer_margin = 0.0;
-                ui.spacing_mut().scroll.bar_inner_margin = 6.0;
-                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                    // Newest first.
-                    for version in (FIRST_VERSION..=LAST_VERSION).rev() {
-                        if menu_item(ui, self.version == version, &version_name(version)).clicked() {
-                            self.version = version;
-                            ui.memory_mut(|memory| memory.close_popup());
-                        }
-                    }
-                });
-            });
-        });
-        if v == 21 {
-            ui.small(
-                "1.21 uses the rules of 1.21.2 to 1.21.4. Later releases changed chest loot: pick 1.21.11 for them.",
-            );
-        }
-        if v == 22 {
-            ui.small("The world of 1.21.4 with the chest loot of 1.21.11. 26.x is not modelled yet.");
-        }
-        ui.horizontal(|ui| {
-            ui.label("Seeds to find");
-            let mut seeds = f.seed_requirement.min(1_000_000) as u32;
-            ui.add_enabled(!self.unlimited, egui::DragValue::new(&mut seeds).range(1..=1_000_000));
-            f.seed_requirement = seeds as u64;
-            toggle(ui, &mut self.unlimited);
-            let label = egui::Label::new("until stopped").sense(egui::Sense::click());
-            if ui.add(label).clicked() {
-                self.unlimited = !self.unlimited;
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.label("Threads");
-            let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-            ui.add(egui::Slider::new(threads, 1..=cores));
-        });
-        ui.separator();
+        ui.spacing_mut().item_spacing.y = 0.0;
 
         let dist = 0..=64;
-        ui.heading("Overworld");
+        group(ui, v, "OVERWORLD");
         section(
             ui,
             v,
@@ -825,13 +755,14 @@ impl Tab {
             "One or more buried treasures near the origin. 1.13+",
             &mut f.buried_treasure,
             |ui| {
-                number(ui, "chunks: treasures must be within", &mut f.bt_range, 0..=16);
-                number(ui, "chunks: no extra treasures within", &mut f.bt_exclude_range, 0..=16);
+                number(ui, "Max distance (chunks)", &mut f.bt_range, 0..=16);
+                number(ui, "No other treasure within (chunks)", &mut f.bt_exclude_range, 0..=16);
                 ui.horizontal(|ui| {
-                    ui.label("Count from");
-                    ui.add(egui::DragValue::new(&mut f.bt_minimum).range(1..=8));
-                    ui.label("to");
-                    ui.add(egui::DragValue::new(&mut f.bt_maximum).range(1..=8));
+                    ui.label("Treasures, from and to");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.add(egui::DragValue::new(&mut f.bt_maximum).range(1..=8));
+                        ui.add(egui::DragValue::new(&mut f.bt_minimum).range(1..=8));
+                    });
                 });
                 f.bt_exclude_range = f.bt_exclude_range.max(f.bt_range);
                 f.bt_maximum = f.bt_maximum.max(f.bt_minimum);
@@ -857,10 +788,10 @@ impl Tab {
             "A shipwreck in an ocean near the origin. 1.13+",
             &mut f.shipwreck,
             |ui| {
-                number(ui, "chunks from the origin at most", &mut f.ship_range, dist.clone());
+                number(ui, "Max distance (chunks)", &mut f.ship_range, dist.clone());
                 flags(
                     ui,
-                    "Types:",
+                    "Types",
                     &mut f.ship_types,
                     &[(2, "front half"), (1, "back half"), (0, "full ship")],
                 );
@@ -887,7 +818,7 @@ impl Tab {
             "An above-ground ruined portal near the origin. 1.16+",
             &mut f.ruined_portal,
             |ui| {
-                number(ui, "chunks from the origin at most", &mut f.rp_range, dist.clone());
+                number(ui, "Max distance (chunks)", &mut f.rp_range, dist.clone());
                 ui.checkbox(&mut f.lava_portal, "Portal with lava");
                 let l = &mut f.rp_loot;
                 loot(
@@ -905,10 +836,10 @@ impl Tab {
             },
         );
         section(ui, v, "Village", "A village near the origin.", &mut f.village, |ui| {
-            number(ui, "chunks from the origin at most", &mut f.village_range, dist.clone());
+            number(ui, "Max distance (chunks)", &mut f.village_range, dist.clone());
             flags(
                 ui,
-                "Biomes:",
+                "Biomes",
                 &mut f.village_biome_code,
                 &[(4, "plains"), (3, "desert"), (2, "savanna"), (1, "taiga"), (0, "snowy")],
             );
@@ -921,7 +852,7 @@ impl Tab {
             "A desert temple near the origin.",
             &mut f.desert_temple,
             |ui| {
-                number(ui, "chunks from the origin at most", &mut f.dt_range, dist.clone());
+                number(ui, "Max distance (chunks)", &mut f.dt_range, dist.clone());
                 let l = &mut f.dt_loot;
                 loot(
                     ui,
@@ -944,7 +875,7 @@ impl Tab {
             "A jungle temple near the origin.",
             &mut f.jungle_temple,
             |ui| {
-                number(ui, "chunks from the origin at most", &mut f.jt_range, dist.clone());
+                number(ui, "Max distance (chunks)", &mut f.jt_range, dist.clone());
                 quadrants(ui, &mut f.jt_quadrants);
             },
         );
@@ -955,8 +886,8 @@ impl Tab {
             "Potential surface lava pools near the origin. Reliable on 1.16 and 1.17 only.",
             &mut f.lava_pool,
             |ui| {
-                number(ui, "chunks from the origin at most", &mut f.lava_range, dist.clone());
-                number(ui, "pools at least", &mut f.pool_minimum, 1..=10);
+                number(ui, "Max distance (chunks)", &mut f.lava_range, dist.clone());
+                number(ui, "Min pools", &mut f.pool_minimum, 1..=10);
             },
         );
         section(
@@ -966,7 +897,7 @@ impl Tab {
             "A wide ocean ravine with magma near the origin. 1.13+, about 95% accurate.",
             &mut f.magma_ravine,
             |ui| {
-                number(ui, "chunks from the origin at most", &mut f.ravine_range, dist.clone());
+                number(ui, "Max distance (chunks)", &mut f.ravine_range, dist.clone());
                 quadrants(ui, &mut f.ravine_quadrants);
             },
         );
@@ -977,7 +908,7 @@ impl Tab {
             "World spawn near the origin. Slow.",
             &mut f.spawn_point,
             |ui| {
-                number(ui, "blocks from the origin at most", &mut f.sp_range, 0..=2000);
+                number(ui, "Max distance (blocks)", &mut f.sp_range, 0..=2000);
                 ui.checkbox(
                     &mut f.sp_accuracy,
                     "Exact spawn (very slow; otherwise about 80% accurate)",
@@ -995,13 +926,12 @@ impl Tab {
                     &mut f.fsg_stronghold,
                     "Measure from the (150, 150) blind in the fortress quadrant",
                 );
-                number(ui, "blocks away at most", &mut f.sh_range_from_ref, 0..=30000);
+                number(ui, "Max distance (blocks)", &mut f.sh_range_from_ref, 0..=30000);
                 ui.checkbox(&mut f.check_sh_ocean, "In a deep ocean");
             },
         );
 
-        ui.separator();
-        ui.heading("Nether");
+        group(ui, v, "NETHER");
         section(
             ui,
             v,
@@ -1009,10 +939,10 @@ impl Tab {
             "A bastion near the origin. 1.16+",
             &mut f.bastion,
             |ui| {
-                number(ui, "chunks from the origin at most", &mut f.bast_range, dist.clone());
+                number(ui, "Max distance (chunks)", &mut f.bast_range, dist.clone());
                 flags(
                     ui,
-                    "Types:",
+                    "Types",
                     &mut f.bast_types,
                     &[(3, "bridge"), (2, "treasure"), (1, "stables"), (0, "housing")],
                 );
@@ -1026,14 +956,13 @@ impl Tab {
             "A fortress near the origin.",
             &mut f.fortress,
             |ui| {
-                number(ui, "chunks from the origin at most", &mut f.fort_range, dist.clone());
+                number(ui, "Max distance (chunks)", &mut f.fort_range, dist.clone());
                 ui.checkbox(&mut f.double_spawner, "Two blaze spawners next to each other");
                 quadrants(ui, &mut f.fort_quadrants);
             },
         );
 
-        ui.separator();
-        ui.heading("End");
+        group(ui, v, "END");
         section(
             ui,
             v,
@@ -1041,7 +970,7 @@ impl Tab {
             "Limits the height of the obsidian cage at the End spawn.",
             &mut f.end_cage,
             |ui| {
-                number(ui, "blocks high at most (0 = no cage)", &mut f.cage_limit, 0..=64);
+                number(ui, "Max height (0 = no cage)", &mut f.cage_limit, 0..=64);
             },
         );
         section(
@@ -1053,7 +982,7 @@ impl Tab {
             |ui| {
                 flags(
                     ui,
-                    "Dragon direction:",
+                    "Dragon direction",
                     &mut f.zero_direction,
                     &[(1, "front"), (0, "back")],
                 );
@@ -1064,188 +993,9 @@ impl Tab {
                     .map(|(i, height)| (9 - i as i32, height.to_string()))
                     .collect();
                 let items: Vec<(i32, &str)> = items.iter().map(|(b, s)| (*b, s.as_str())).collect();
-                flags(ui, "Towers:", &mut f.zero_towers, &items);
+                flags(ui, "Towers", &mut f.zero_towers, &items);
             },
         );
-    }
-
-    fn results_ui(&mut self, ui: &mut egui::Ui, threads: usize, collections: &mut Vec<Collection>) {
-        let running = self.running();
-        let ctx = ui.ctx().clone();
-
-        ui.horizontal_wrapped(|ui| {
-            if running {
-                if primary_button(ui, "\u{23F9}  Stop", DANGER).clicked() {
-                    if let Some(run) = &self.run {
-                        run.shared.control.stop.store(true, Ordering::Relaxed);
-                    }
-                }
-                ui.spinner();
-            } else if primary_button(ui, "\u{25B6}  Start search", ACCENT).clicked() {
-                self.start(&ctx, threads);
-            }
-            if let Some(run) = &self.run {
-                let elapsed = run.elapsed.unwrap_or_else(|| run.started.elapsed()).as_secs_f64();
-                let checked = run.shared.control.checked.load(Ordering::Relaxed);
-                let found = run.shared.results.lock().unwrap().len();
-                stat(ui, "Found", found.to_string());
-                stat(ui, "Checked", short_count(checked as f64));
-                stat(
-                    ui,
-                    "Speed",
-                    format!("{}/s", short_count(checked as f64 / elapsed.max(0.001))),
-                );
-                stat(ui, "Time", short_time(elapsed));
-            }
-        });
-        if !self.message.is_empty() {
-            ui.colored_label(ui.visuals().error_fg_color, &self.message);
-        }
-
-        ui.separator();
-        ui.horizontal(|ui| {
-            ui.label("Filter code");
-            if ui.button("Copy").clicked() {
-                match self.code() {
-                    Ok(code) => {
-                        ctx.copy_text(code);
-                        self.message.clear();
-                    }
-                    Err(error) => self.message = error,
-                }
-            }
-            ui.add(
-                egui::TextEdit::singleline(&mut self.code_input)
-                    .hint_text("paste a code here")
-                    .desired_width(220.0),
-            );
-            if ui
-                .add_enabled(
-                    !running && !self.code_input.trim().is_empty(),
-                    egui::Button::new("Load"),
-                )
-                .clicked()
-            {
-                let code = std::mem::take(&mut self.code_input);
-                self.message = match self.load_code(&code) {
-                    Ok(()) => String::new(),
-                    Err(error) => format!("Cannot load this code: {error}."),
-                };
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.label("Seed");
-            let edit = ui.add(
-                egui::TextEdit::singleline(&mut self.seed_input)
-                    .hint_text("type or paste your own seed")
-                    .desired_width(220.0),
-            );
-            let entered = edit.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
-            let seed = parse_seed(&self.seed_input);
-            let map = ui
-                .add_enabled(seed.is_some(), egui::Button::new("Map"))
-                .on_hover_text("Show the biome map of this seed for the chosen Minecraft version")
-                .clicked();
-            if let (Some(seed), true) = (seed, map || entered) {
-                self.inspect(&ctx, seed, None);
-            }
-            if let Some(seed) = seed.filter(|_| self.seed_input.trim().parse::<i64>().is_err()) {
-                ui.weak(format!("= {seed}"));
-            }
-        });
-        ui.separator();
-
-        let Some(run) = &self.run else {
-            ui.weak("Choose filters on the left, then start the search. Found seeds appear here.");
-            return;
-        };
-        let mut open_map = None;
-        let version = version_number(run.filter.mc_version).unwrap_or(LAST_VERSION);
-        let results = run.shared.results.lock().unwrap();
-        ui.horizontal(|ui| {
-            ui.heading("Seeds");
-            if ui
-                .add_enabled(!results.is_empty(), egui::Button::new("Copy all"))
-                .clicked()
-            {
-                let all: Vec<String> = results.iter().map(|r| r.seed.to_string()).collect();
-                ctx.copy_text(all.join("\n"));
-            }
-            if ui
-                .add_enabled(!results.is_empty(), egui::Button::new("Export"))
-                .on_hover_text("Write the seeds to a text or CSV file")
-                .clicked()
-            {
-                self.export = true;
-            }
-            ui.add_enabled_ui(!results.is_empty(), |ui| {
-                ui.menu_button("\u{2605} Keep all", |ui| {
-                    if let Some(picked) = pick_collection(ui, collections) {
-                        for found in results.iter() {
-                            collections[picked].add(Entry {
-                                seed: found.seed,
-                                version,
-                                note: String::new(),
-                                details: found.details.clone(),
-                            });
-                        }
-                    }
-                })
-                .response
-                .on_hover_text("Add every seed to a collection");
-            });
-        });
-        let row_height = ui.spacing().interact_size.y + 8.0;
-        let shown_seed = self.map.as_ref().filter(|_| self.map_open).map(|m| m.seed);
-        egui::ScrollArea::both()
-            .auto_shrink(false)
-            .show_rows(ui, row_height, results.len(), |ui, rows| {
-                for found in &results[rows] {
-                    let outline = if shown_seed == Some(found.seed) {
-                        ACCENT
-                    } else {
-                        egui::Color32::TRANSPARENT
-                    };
-                    card()
-                        .inner_margin(egui::Margin::symmetric(8, 4))
-                        .stroke(egui::Stroke::new(1.0_f32, outline))
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                if ui.button("Copy").on_hover_text("Copy this seed").clicked() {
-                                    ctx.copy_text(found.seed.to_string());
-                                }
-                                if ui.button("Map").on_hover_text("Show the biome map").clicked() {
-                                    open_map = Some(MapView::new(&ctx, found.seed, &found.info, &run.filter));
-                                }
-                                let kept = collections.iter().any(|c| c.seeds.iter().any(|e| e.seed == found.seed));
-                                let star = if kept {
-                                    egui::RichText::new("\u{2605}").color(ACCENT)
-                                } else {
-                                    egui::RichText::new("\u{2606}")
-                                };
-                                ui.menu_button(star, |ui| {
-                                    if let Some(picked) = pick_collection(ui, collections) {
-                                        collections[picked].add(Entry {
-                                            seed: found.seed,
-                                            version,
-                                            note: String::new(),
-                                            details: found.details.clone(),
-                                        });
-                                    }
-                                })
-                                .response
-                                .on_hover_text("Keep this seed in a collection");
-                                ui.label(egui::RichText::new(format!("{:>20}", found.seed)).monospace().strong());
-                                ui.label(&found.details);
-                            });
-                        });
-                }
-            });
-        drop(results);
-        if open_map.is_some() {
-            self.map = open_map;
-            self.map_open = true;
-        }
     }
 }
 
@@ -1348,14 +1098,12 @@ impl Tab {
             filter: default_filter(),
             version: LAST_VERSION,
             unlimited: false,
-            code_input: String::new(),
-            seed_input: String::new(),
             map_seed: String::new(),
             message: String::new(),
             run: None,
             map: None,
             map_open: false,
-            export: false,
+            show_first: false,
         };
         // A fresh workspace has nothing worth saving.
         tab.saved = Some(tab.fingerprint());
@@ -1398,7 +1146,7 @@ impl Tab {
             let results = run.shared.results.lock().unwrap();
             results.first().map(|found| found.seed)
         });
-        if let Some(seed) = first.or_else(|| parse_seed(&self.seed_input)) {
+        if let Some(seed) = first {
             self.inspect(ctx, seed, None);
         }
     }
@@ -1465,10 +1213,24 @@ enum Action {
     Save,
     SaveAs,
     Close(usize),
+    CloseActive,
     Select(usize),
+    Next,
+    Previous,
+    OpenRecent(usize),
+    Exit,
+    Start,
+    Stop,
+    Ask(Question),
+    CopyCode,
+    CopySeeds,
+    ResetFilters,
     ExportSeeds,
     Collections,
+    ToggleFilters,
+    ToggleSeeds,
     ToggleMap,
+    Help(Help),
 }
 
 /// What a click in the collections window asks for.
@@ -1488,6 +1250,12 @@ impl App {
             threads: cores,
             collections: Vec::new(),
             collections_open: false,
+            filters_open: true,
+            seeds_open: true,
+            filter_query: String::new(),
+            recent: Vec::new(),
+            prompt: None,
+            help: None,
             collection: 0,
             confirm_delete: false,
             dialog: None,
@@ -1503,6 +1271,13 @@ impl App {
             }
             if let Some(collections) = storage.get_string(COLLECTIONS_KEY) {
                 app.collections = workspace::collections_from_json(&collections);
+            }
+            if let Some(recent) = storage.get_string(RECENT_KEY) {
+                app.recent = recent.lines().map(PathBuf::from).collect();
+            }
+            if let Some(panels) = storage.get_string(PANELS_KEY) {
+                app.filters_open = !panels.contains("no filters");
+                app.seeds_open = !panels.contains("no seeds");
             }
             if let Some(session) = storage.get_string(SESSION_KEY) {
                 app.restore_session(&cc.egui_ctx, &session);
@@ -1592,6 +1367,7 @@ impl App {
         write_file(path, &saved.to_json())?;
         tab.path = Some(path.to_path_buf());
         tab.saved = Some(saved_fingerprint(&saved));
+        self.remember(path);
         Ok(())
     }
 
@@ -1614,6 +1390,7 @@ impl App {
         }
         self.tabs.push(tab);
         self.active = self.tabs.len() - 1;
+        self.remember(path);
         Ok(())
     }
 
@@ -1704,7 +1481,50 @@ impl App {
             Action::Save => self.save(self.active, false),
             Action::SaveAs => self.save_as(self.active, false),
             Action::Close(index) => self.close(index),
+            Action::CloseActive => self.close(self.active),
             Action::Select(index) => self.active = index,
+            Action::Next => self.active = (self.active + 1) % self.tabs.len(),
+            Action::Previous => self.active = (self.active + self.tabs.len() - 1) % self.tabs.len(),
+            Action::OpenRecent(index) => {
+                let ctx = self.ctx.clone();
+                if let Some(path) = self.recent.get(index).cloned() {
+                    if let Err(error) = self.open(&ctx, &path) {
+                        self.recent.retain(|other| *other != path);
+                        self.notice = Some(error);
+                    }
+                }
+            }
+            Action::Exit => self.ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Action::Start => {
+                let ctx = self.ctx.clone();
+                let tab = &mut self.tabs[self.active];
+                if !tab.running() {
+                    tab.start(&ctx, self.threads);
+                    tab.show_first = tab.message.is_empty();
+                    // A problem with the filters is shown in their panel.
+                    self.filters_open |= !tab.message.is_empty();
+                    self.seeds_open |= tab.message.is_empty();
+                }
+            }
+            Action::Stop => {
+                if let Some(run) = &self.tabs[self.active].run {
+                    run.shared.control.stop.store(true, Ordering::Relaxed);
+                }
+            }
+            Action::Ask(question) => {
+                if question != Question::Code || !self.tabs[self.active].running() {
+                    self.ask_text(question);
+                }
+            }
+            Action::CopyCode => match self.tabs[self.active].code() {
+                Ok(code) => self.ctx.copy_text(code),
+                Err(error) => self.notice = Some(error),
+            },
+            Action::CopySeeds => self.ctx.copy_text(self.tabs[self.active].seeds_text(false)),
+            Action::ResetFilters => self.tabs[self.active].filter = default_filter(),
+            Action::ToggleFilters => self.filters_open = !self.filters_open,
+            Action::ToggleSeeds => self.seeds_open = !self.seeds_open,
+            Action::Help(help) => self.help = Some(help),
             Action::ExportSeeds => {
                 let (tab, name) = (self.tabs[self.active].id, self.tabs[self.active].title());
                 self.ask(
@@ -1780,152 +1600,14 @@ impl App {
     }
 
     fn shortcuts(&mut self, ctx: &egui::Context) -> Option<Action> {
-        use egui::Key;
-        let tabs = self.tabs.len();
+        let new_tab = (command(egui::Key::T), Action::New, "");
         ctx.input_mut(|input| {
-            // The longer shortcuts first: Ctrl+S would also match Ctrl+Shift+S.
-            if input.consume_shortcut(&command_shift(Key::S)) {
-                Some(Action::SaveAs)
-            } else if input.consume_shortcut(&command(Key::S)) {
-                Some(Action::Save)
-            } else if input.consume_shortcut(&command(Key::N)) || input.consume_shortcut(&command(Key::T)) {
-                Some(Action::New)
-            } else if input.consume_shortcut(&command(Key::O)) {
-                Some(Action::Open)
-            } else if input.consume_shortcut(&command(Key::M)) {
-                Some(Action::ToggleMap)
-            } else if input.consume_shortcut(&command(Key::W)) {
-                Some(Action::Close(self.active))
-            } else if input.consume_shortcut(&command_shift(Key::Tab)) {
-                Some(Action::Select((self.active + tabs - 1) % tabs))
-            } else if input.consume_shortcut(&command(Key::Tab)) {
-                Some(Action::Select((self.active + 1) % tabs))
-            } else {
-                None
-            }
+            shell::shortcuts()
+                .into_iter()
+                .chain([new_tab])
+                .find(|(keys, ..)| input.consume_shortcut(keys))
+                .map(|(_, action, _)| action)
         })
-    }
-
-    fn title_ui(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) -> Option<Action> {
-        let mut action = None;
-        ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("GoATS").size(24.0).strong().color(ACCENT));
-            ui.add_space(8.0);
-            ui.menu_button("File", |ui| {
-                ui.set_min_width(230.0);
-                let has_seeds = self.tabs[self.active]
-                    .run
-                    .as_ref()
-                    .is_some_and(|run| !run.shared.results.lock().unwrap().is_empty());
-                let item = |ui: &mut egui::Ui, text: &str, shortcut: Option<egui::KeyboardShortcut>, on: bool| {
-                    let mut button = egui::Button::new(text);
-                    if let Some(shortcut) = shortcut {
-                        button = button.shortcut_text(ctx.format_shortcut(&shortcut));
-                    }
-                    let clicked = ui.add_enabled(on, button).clicked();
-                    if clicked {
-                        ui.close_menu();
-                    }
-                    clicked
-                };
-                use egui::Key;
-                for (text, shortcut, on, then) in [
-                    ("New workspace", Some(command(Key::N)), true, Action::New),
-                    ("Open workspace\u{2026}", Some(command(Key::O)), true, Action::Open),
-                    ("Save", Some(command(Key::S)), true, Action::Save),
-                    ("Save as\u{2026}", Some(command_shift(Key::S)), true, Action::SaveAs),
-                    ("Export seeds\u{2026}", None, has_seeds, Action::ExportSeeds),
-                    ("Show or hide the map", Some(command(Key::M)), true, Action::ToggleMap),
-                    (
-                        "Close workspace",
-                        Some(command(Key::W)),
-                        true,
-                        Action::Close(self.active),
-                    ),
-                ] {
-                    if then == Action::ExportSeeds || then == Action::Close(self.active) {
-                        ui.separator();
-                    }
-                    if item(ui, text, shortcut, on) {
-                        action = Some(then);
-                    }
-                }
-            });
-            let kept: usize = self.collections.iter().map(|c| c.seeds.len()).sum();
-            let text = if kept == 0 {
-                "\u{2605} Collections".to_owned()
-            } else {
-                format!("\u{2605} Collections ({kept})")
-            };
-            if ui.selectable_label(self.collections_open, text).clicked() {
-                action = Some(Action::Collections);
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // Fixed sizes, one click each: the buttons move when the text size changes.
-                let zoom = ctx.zoom_factor();
-                for (name, size) in [("XL", 1.5), ("L", 1.25), ("M", 1.0), ("S", 0.85)] {
-                    if ui.selectable_label((zoom - size).abs() < 0.01, name).clicked() {
-                        ctx.set_zoom_factor(size);
-                    }
-                }
-                ui.label(egui::RichText::new("Text size").weak());
-            });
-        });
-        action
-    }
-
-    /// The workspaces as tabs, like files in an editor.
-    fn tabs_ui(&mut self, ui: &mut egui::Ui) -> Option<Action> {
-        let mut action = None;
-        egui::ScrollArea::horizontal().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 4.0;
-                for (index, tab) in self.tabs.iter().enumerate() {
-                    let active = index == self.active;
-                    let fill = if active { BACKGROUND } else { egui::Color32::TRANSPARENT };
-                    let stroke = if active { ACCENT } else { egui::Color32::TRANSPARENT };
-                    egui::Frame::new()
-                        .fill(fill)
-                        .stroke(egui::Stroke::new(1.0_f32, stroke))
-                        .corner_radius(8)
-                        .inner_margin(egui::Margin::symmetric(8, 3))
-                        .show(ui, |ui| {
-                            let mut title = egui::RichText::new(tab.title());
-                            if active {
-                                title = title.strong();
-                            }
-                            let label = ui.add(egui::Label::new(title).sense(egui::Sense::click()));
-                            let label = match &tab.path {
-                                Some(path) => label.on_hover_text(path.display().to_string()),
-                                None => label.on_hover_text("Not saved to a file yet"),
-                            };
-                            if label.clicked() {
-                                action = Some(Action::Select(index));
-                            }
-                            if label.middle_clicked() {
-                                action = Some(Action::Close(index));
-                            }
-                            if tab.running() {
-                                ui.add(egui::Spinner::new().size(12.0));
-                            }
-                            if tab.dirty() {
-                                let (dot, response) =
-                                    ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
-                                ui.painter().circle_filled(dot.center(), 3.5, ACCENT);
-                                response.on_hover_text("Unsaved changes");
-                            }
-                            let close = egui::Button::new(egui::RichText::new("\u{00D7}").weak()).frame(false);
-                            if ui.add(close).on_hover_text("Close").clicked() {
-                                action = Some(Action::Close(index));
-                            }
-                        });
-                }
-                if ui.button("+").on_hover_text("New workspace").clicked() {
-                    action = Some(Action::New);
-                }
-            });
-        });
-        action
     }
 
     /// Asks what to do with the unsaved changes of the tab being closed.
@@ -1935,7 +1617,7 @@ impl App {
             return;
         };
         let mut choice = None;
-        egui::Modal::new(egui::Id::new("closing")).show(ctx, |ui| {
+        modal(ctx, "closing").show(ctx, |ui| {
             ui.set_width(340.0);
             ui.heading(format!("Save {}?", self.tabs[index].title()));
             ui.label("It has changes that are not in a file.");
@@ -2216,83 +1898,84 @@ impl eframe::App for App {
             }
         }
         // While a dialog asks something, the shortcuts must not change the tabs under it.
-        let asking = self.dialog.is_some() || self.closing.is_some() || self.notice.is_some();
+        let asking = self.dialog.is_some()
+            || self.closing.is_some()
+            || self.notice.is_some()
+            || self.prompt.is_some()
+            || self.help.is_some();
         let mut action = if asking { None } else { self.shortcuts(ctx) };
-        let bar = |fill, y| {
+        let bar = |fill, x, y| {
             egui::Frame::new()
                 .fill(fill)
-                .inner_margin(egui::Margin::symmetric(16, y))
+                .inner_margin(egui::Margin::symmetric(x, y))
         };
-        egui::TopBottomPanel::top("title")
-            .frame(bar(CARD, 10))
-            .show(ctx, |ui| action = self.title_ui(ctx, ui).or(action));
+        egui::TopBottomPanel::top("menu")
+            .frame(bar(BAR, 10, 3))
+            .show_separator_line(false)
+            .show(ctx, |ui| action = self.menu_ui(ctx, ui).or(action));
         egui::TopBottomPanel::top("tabs")
-            .frame(bar(CARD, 4))
+            .frame(bar(BAR, 0, 0))
             .show(ctx, |ui| action = self.tabs_ui(ui).or(action));
-        if std::mem::take(&mut self.tabs[self.active].export) {
-            action = Some(Action::ExportSeeds);
+        egui::TopBottomPanel::bottom("status")
+            .exact_height(24.0)
+            .frame(bar(BAR, 12, 0))
+            .show(ctx, |ui| self.tabs[self.active].status_ui(ui));
+
+        let tab = &mut self.tabs[self.active];
+        if tab.show_first {
+            if tab.map.is_none() {
+                tab.toggle_map(ctx);
+            }
+            tab.show_first = tab.map.is_none();
         }
+        let running = tab.running();
+        let query = &mut self.filter_query;
+        egui::SidePanel::left("filters")
+            .resizable(true)
+            .default_width(310.0)
+            .min_width(260.0)
+            // Leave room for the map.
+            .max_width((ctx.available_rect().width() - 320.0).max(260.0))
+            .frame(bar(CARD, 0, 0))
+            .show_animated(ctx, self.filters_open, |ui| {
+                bar(CARD, 12, 10).show(ui, |ui| action = tab.search_ui(ui).or(action));
+                ui.separator();
+                egui::Frame::new()
+                    .inner_margin(egui::Margin::symmetric(12, 4))
+                    .show(ui, |ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(query)
+                                .hint_text("Find a filter")
+                                .margin(egui::vec2(8.0, 4.0))
+                                .desired_width(f32::INFINITY),
+                        );
+                    });
+                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                    ui.push_id(tab.id, |ui| {
+                        ui.add_enabled_ui(!running, |ui| tab.filters_ui(ui, query));
+                    });
+                    ui.add_space(12.0);
+                });
+            });
+        let collections = &mut self.collections;
+        egui::TopBottomPanel::bottom("seeds")
+            .resizable(true)
+            .default_height(210.0)
+            .min_height(90.0)
+            .max_height((ctx.available_rect().height() - 160.0).max(90.0))
+            .frame(bar(CARD, 12, 6))
+            .show_animated(ctx, self.seeds_open, |ui| {
+                action = tab.seeds_ui(ui, collections).or(action);
+                ui.allocate_space(ui.available_size());
+            });
+        egui::CentralPanel::default()
+            .frame(bar(BACKGROUND, 0, 0))
+            .show(ctx, |ui| action = self.center_ui(ctx, ui).or(action));
         if let Some(action) = action {
             self.act(action);
         }
-
-        let (threads, collections) = (&mut self.threads, &mut self.collections);
-        let tab = &mut self.tabs[self.active];
-        let running = tab.running();
-        let map_room = if tab.map_open { 200.0 } else { 0.0 };
-        egui::SidePanel::left("filters")
-            .resizable(true)
-            .default_width(430.0)
-            // Leave room for the search controls and the seed list, and for the map when it is open.
-            .max_width((ctx.available_rect().width() - 260.0 - map_room).max(160.0))
-            .show(ctx, |ui| {
-                egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-                    ui.add_enabled_ui(!running, |ui| tab.filters_ui(ui, threads));
-                    ui.separator();
-                    ui.weak(
-                        "GoATS by AeroAstroid. Biomes, structures and map colours: Cubiomes by Cubitect \
-                         (MIT licence). FSG filter logic after AndyNovo. Window: egui by Emil Ernerfeldt.",
-                    );
-                });
-            });
-        // Shown every frame, also before the first map, so that the first opening slides in too.
-        let mut open = tab.map_open;
-        let mut inspect = None;
-        // Leave room for the search controls and the seed list.
-        let max_width = (ctx.available_rect().width() - 260.0).max(160.0);
-        egui::SidePanel::right("map")
-            .resizable(true)
-            .default_width(600.0)
-            .max_width(max_width)
-            .show_animated(ctx, tab.map_open, |ui| {
-                let Some(map) = &mut tab.map else { return };
-                ui.horizontal_wrapped(|ui| {
-                    ui.heading("Map");
-                    let edit = ui
-                        .add(
-                            egui::TextEdit::singleline(&mut tab.map_seed)
-                                .font(egui::TextStyle::Monospace)
-                                .desired_width(190.0),
-                        )
-                        .on_hover_text("Type another seed and press Enter to see its map");
-                    if edit.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
-                        inspect = parse_seed(&tab.map_seed).map(|seed| (seed, map.mc_version()));
-                    } else if !edit.has_focus() {
-                        tab.map_seed = map.seed.to_string();
-                    }
-                    if ui.button("Close").on_hover_text("Hide the map").clicked() {
-                        open = false;
-                    }
-                });
-                map.ui(ui);
-            });
-        tab.map_open = open;
-        if let Some((seed, mc_version)) =
-            inspect.filter(|(seed, _)| tab.map.as_ref().is_some_and(|map| map.seed != *seed))
-        {
-            tab.inspect(ctx, seed, Some(mc_version));
-        }
-        egui::CentralPanel::default().show(ctx, |ui| tab.results_ui(ui, *threads, collections));
+        self.prompt_ui(ctx);
+        self.help_ui(ctx);
 
         if self.collections_open {
             self.collections_ui(ctx);
@@ -2302,7 +1985,7 @@ impl eframe::App for App {
         match answer {
             Some(Err(std::sync::mpsc::TryRecvError::Empty)) => {
                 // The window waits behind the dialog.
-                egui::Modal::new(egui::Id::new("file_dialog")).show(ctx, |ui| {
+                modal(ctx, "file_dialog").show(ctx, |ui| {
                     ui.label("Choose a file in the dialog that has opened.");
                 });
             }
@@ -2323,7 +2006,7 @@ impl eframe::App for App {
         }
         if let Some(notice) = &self.notice {
             let mut close = false;
-            egui::Modal::new(egui::Id::new("notice")).show(ctx, |ui| {
+            modal(ctx, "notice").show(ctx, |ui| {
                 ui.set_width(380.0);
                 ui.label(notice);
                 ui.add_space(8.0);
@@ -2346,6 +2029,11 @@ impl eframe::App for App {
         storage.set_string(SESSION_KEY, self.session());
         storage.set_string(COLLECTIONS_KEY, workspace::collections_to_json(&self.collections));
         storage.set_string(THREADS_KEY, self.threads.to_string());
+        let recent: Vec<_> = self.recent.iter().map(|path| path.to_string_lossy()).collect();
+        storage.set_string(RECENT_KEY, recent.join("\n"));
+        let hidden = [(self.filters_open, "no filters"), (self.seeds_open, "no seeds")];
+        let hidden: Vec<&str> = hidden.iter().filter(|(open, _)| !open).map(|(_, name)| *name).collect();
+        storage.set_string(PANELS_KEY, hidden.join(","));
     }
 }
 
