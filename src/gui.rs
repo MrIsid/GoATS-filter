@@ -17,7 +17,7 @@ use goats::cubiomes::Pos;
 use goats::filter::{version_name, version_number, Filter, SeedInfo};
 use goats::search::{self, Control};
 use map::MapView;
-use shell::{group, section, Help, Look, Prompt, Question};
+use shell::{group, section, Help, Look, Palette, Prompt, Question};
 use workspace::{Collection, Entry, Saved, SavedRun, SavedSeed};
 
 const CODE_KEY: &str = "filter_code";
@@ -35,6 +35,8 @@ const MAX_RESULTS: usize = 10_000;
 
 struct Found {
     seed: i64,
+    /// When this search found it; None for a seed read from a file.
+    at: Option<Instant>,
     details: String,
     info: SeedInfo,
 }
@@ -118,6 +120,7 @@ pub struct App {
     /// Workspace files opened or saved lately, newest first.
     recent: Vec<PathBuf>,
     prompt: Option<Prompt>,
+    palette: Option<Palette>,
     help: Option<Help>,
     /// The collection shown in the collections window.
     collection: usize,
@@ -576,6 +579,7 @@ impl Tab {
                 if results.len() < MAX_RESULTS {
                     results.push(Found {
                         seed,
+                        at: Some(Instant::now()),
                         details: describe(info, &filter),
                         info: *info,
                     });
@@ -630,6 +634,7 @@ impl Tab {
                     .iter()
                     .map(|saved| Found {
                         seed: saved.seed,
+                        at: None,
                         details: describe(&saved.info, &filter),
                         info: saved.info,
                     })
@@ -1222,6 +1227,8 @@ enum Action {
     Start,
     Stop,
     Ask(Question),
+    Palette,
+    GoTo(i64),
     CopyCode,
     CopySeeds,
     ResetFilters,
@@ -1255,6 +1262,7 @@ impl App {
             filter_query: String::new(),
             recent: Vec::new(),
             prompt: None,
+            palette: None,
             help: None,
             collection: 0,
             confirm_delete: false,
@@ -1515,6 +1523,11 @@ impl App {
                 if question != Question::Code || !self.tabs[self.active].running() {
                     self.ask_text(question);
                 }
+            }
+            Action::Palette => self.palette = Some(Palette::default()),
+            Action::GoTo(seed) => {
+                let ctx = self.ctx.clone();
+                self.tabs[self.active].inspect(&ctx, seed, None);
             }
             Action::CopyCode => match self.tabs[self.active].code() {
                 Ok(code) => self.ctx.copy_text(code),
@@ -1902,6 +1915,7 @@ impl eframe::App for App {
             || self.closing.is_some()
             || self.notice.is_some()
             || self.prompt.is_some()
+            || self.palette.is_some()
             || self.help.is_some();
         let mut action = if asking { None } else { self.shortcuts(ctx) };
         let bar = |fill, x, y| {
@@ -1971,6 +1985,7 @@ impl eframe::App for App {
         egui::CentralPanel::default()
             .frame(bar(BACKGROUND, 0, 0))
             .show(ctx, |ui| action = self.center_ui(ctx, ui).or(action));
+        action = self.palette_ui(ctx).or(action);
         if let Some(action) = action {
             self.act(action);
         }
@@ -2153,6 +2168,7 @@ mod tests {
         for seed in 0..5 {
             shared.results.lock().unwrap().push(Found {
                 seed,
+                at: None,
                 details: String::new(),
                 info: SeedInfo::default(),
             });

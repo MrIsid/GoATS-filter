@@ -26,6 +26,13 @@ pub struct Prompt {
     error: String,
 }
 
+/// The list of every command, narrowed by typing.
+#[derive(Default)]
+pub struct Palette {
+    text: String,
+    chosen: usize,
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum Help {
     Shortcuts,
@@ -51,6 +58,7 @@ const SHIFT: egui::Modifiers = egui::Modifiers::SHIFT;
 /// Every shortcut, longer ones first: Ctrl+S would also match Ctrl+Shift+S.
 pub fn shortcuts() -> Vec<(egui::KeyboardShortcut, Action, &'static str)> {
     vec![
+        (command_shift(Key::P), Action::Palette, "All commands"),
         (command_shift(Key::S), Action::SaveAs, "Save the workspace as"),
         (command_shift(Key::C), Action::Collections, "Show or hide collections"),
         (command(Key::N), Action::New, "New workspace"),
@@ -595,6 +603,16 @@ impl Tab {
                     body.rows(row_height, results.len(), |mut row| {
                         let found = &results[row.index()];
                         row.set_selected(shown == Some(found.seed));
+                        // A seed just found lights up for a moment.
+                        let age = found.at.map_or(1.0, |at| at.elapsed().as_secs_f32() / 0.8);
+                        let glow = |ui: &egui::Ui| {
+                            if age < 1.0 {
+                                let cell = ui.max_rect().expand2(egui::vec2(4.0, 0.0));
+                                ui.painter()
+                                    .rect_filled(cell, 0.0, ACCENT.gamma_multiply(0.3 * (1.0 - age)));
+                                ui.ctx().request_repaint();
+                            }
+                        };
                         row.col(|ui| {
                             let kept = collections.iter().any(|c| c.seeds.iter().any(|e| e.seed == found.seed));
                             if kept {
@@ -602,10 +620,12 @@ impl Tab {
                             }
                         });
                         row.col(|ui| {
+                            glow(ui);
                             ui.label(RichText::new(found.seed.to_string()).monospace().color(BRIGHT));
                         });
                         for (_, text) in &columns {
                             row.col(|ui| {
+                                glow(ui);
                                 ui.label(text(&found.info));
                             });
                         }
@@ -810,6 +830,7 @@ impl App {
             });
             ui.menu_button("Help", |ui| {
                 ui.set_min_width(230.0);
+                item(ui, "All commands\u{2026}", true, Action::Palette);
                 item(ui, "Keyboard shortcuts", true, Action::Help(Help::Shortcuts));
                 if ui.button("GoATS on GitHub").clicked() {
                     ctx.open_url(egui::OpenUrl::new_tab(REPOSITORY));
@@ -932,6 +953,7 @@ impl App {
             entry(ui, "Start a search with the filters on the left", Action::Start);
             entry(ui, "Go to a seed\u{2026}", Action::Ask(Question::Seed));
             entry(ui, "Open a workspace\u{2026}", Action::Open);
+            entry(ui, "All commands\u{2026}", Action::Palette);
             if !self.recent.is_empty() {
                 ui.add_space(14.0);
                 ui.label(RichText::new("RECENT").small().strong().color(FAINT));
@@ -1006,6 +1028,123 @@ impl App {
         if done {
             self.prompt = None;
         }
+    }
+
+    /// Every command that can be used now, with its shortcut.
+    fn commands(&self, ctx: &egui::Context) -> Vec<(String, String, Action)> {
+        let tab = &self.tabs[self.active];
+        let (running, found) = (tab.running(), tab.found() > 0);
+        let mut list: Vec<(String, String, Action)> = shortcuts()
+            .into_iter()
+            .filter(|(_, action, _)| match action {
+                Action::Palette => false,
+                Action::Start => !running,
+                Action::Stop => running,
+                _ => true,
+            })
+            .map(|(keys, action, text)| (text.to_owned(), ctx.format_shortcut(&keys), action))
+            .collect();
+        for (on, text, action) in [
+            (found, "Copy all seeds", Action::CopySeeds),
+            (found, "Export seeds", Action::ExportSeeds),
+            (true, "Copy filter code", Action::CopyCode),
+            (!running, "Load filter code", Action::Ask(Question::Code)),
+            (!running, "Reset filters", Action::ResetFilters),
+            (true, "Keyboard shortcuts", Action::Help(Help::Shortcuts)),
+            (true, "About GoATS", Action::Help(Help::About)),
+            (true, "Exit", Action::Exit),
+        ] {
+            if on {
+                list.push((text.to_owned(), String::new(), action));
+            }
+        }
+        for (index, path) in self.recent.iter().enumerate() {
+            let name = path.file_stem().unwrap_or(path.as_os_str()).to_string_lossy();
+            list.push((format!("Open recent: {name}"), String::new(), Action::OpenRecent(index)));
+        }
+        list
+    }
+
+    /// The command list under the top edge: type to narrow it, or type a seed.
+    pub(super) fn palette_ui(&mut self, ctx: &egui::Context) -> Option<Action> {
+        let commands = self.palette.is_some().then(|| self.commands(ctx))?;
+        let palette = self.palette.as_mut()?;
+        let words: Vec<String> = palette
+            .text
+            .to_lowercase()
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect();
+        let mut list: Vec<(String, String, Action)> = commands
+            .into_iter()
+            .filter(|(text, ..)| {
+                let text = text.to_lowercase();
+                words.iter().all(|word| text.contains(word))
+            })
+            .collect();
+        if let Ok(seed) = palette.text.trim().parse::<i64>() {
+            list.insert(0, (format!("Go to seed {seed}"), String::new(), Action::GoTo(seed)));
+        }
+        let step = ctx.input_mut(|input| {
+            i32::from(input.consume_key(NONE, Key::ArrowDown)) - i32::from(input.consume_key(NONE, Key::ArrowUp))
+        });
+        let last = list.len().saturating_sub(1);
+        palette.chosen = palette.chosen.min(last).saturating_add_signed(step as isize).min(last);
+
+        let mut picked = None;
+        let id = egui::Id::new("palette");
+        let area = egui::Modal::default_area(id).anchor(Align2::CENTER_TOP, egui::vec2(0.0, 70.0));
+        let frame = egui::Frame::popup(&ctx.style()).inner_margin(8);
+        let window = egui::Modal::new(id).area(area).frame(frame).show(ctx, |ui| {
+            ui.set_width(480.0_f32.min(ctx.screen_rect().width() - 60.0));
+            let edit = ui.add(
+                egui::TextEdit::singleline(&mut palette.text)
+                    .hint_text("Type a command or a seed")
+                    .margin(egui::vec2(8.0, 6.0))
+                    .desired_width(f32::INFINITY),
+            );
+            if edit.changed() {
+                palette.chosen = 0;
+            }
+            if edit.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
+                picked = list.get(palette.chosen).map(|(.., action)| *action);
+            }
+            edit.request_focus();
+            ui.spacing_mut().item_spacing.y = 1.0;
+            let height = (ctx.screen_rect().height() - 180.0).clamp(80.0, 380.0);
+            egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
+                if list.is_empty() {
+                    ui.label(RichText::new("Nothing matches.").color(FAINT));
+                }
+                for (index, (text, keys, action)) in list.iter().enumerate() {
+                    let (rect, row) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), Sense::click());
+                    let chosen = index == palette.chosen;
+                    if chosen && step != 0 {
+                        row.scroll_to_me(None);
+                    }
+                    let fill = match (chosen, row.hovered()) {
+                        (true, _) => ACCENT.gamma_multiply(0.25),
+                        (false, true) => CONTROL,
+                        _ => Color32::TRANSPARENT,
+                    };
+                    let painter = ui.painter();
+                    painter.rect_filled(rect, 4.0, fill);
+                    let font = egui::TextStyle::Body.resolve(ui.style());
+                    let color = if chosen { BRIGHT } else { TEXT };
+                    let (left, right) = (rect.left_center(), rect.right_center());
+                    painter.text(left + egui::vec2(8.0, 0.0), Align2::LEFT_CENTER, text, font, color);
+                    let font = egui::TextStyle::Small.resolve(ui.style());
+                    painter.text(right - egui::vec2(8.0, 0.0), Align2::RIGHT_CENTER, keys, font, FAINT);
+                    if row.clicked() {
+                        picked = Some(*action);
+                    }
+                }
+            });
+        });
+        if picked.is_some() || window.should_close() {
+            self.palette = None;
+        }
+        picked
     }
 
     pub fn help_ui(&mut self, ctx: &egui::Context) {
