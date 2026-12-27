@@ -195,6 +195,8 @@ struct Tile {
 pub struct MapView {
     pub seed: i64,
     mc_version: i32,
+    /// Whether the map changes with the version of the form, rather than keep the one it was opened for.
+    pub follows_version: bool,
     nether: bool,
     /// The block in the middle of the view.
     center: egui::Vec2,
@@ -343,6 +345,7 @@ impl MapView {
         MapView {
             seed,
             mc_version,
+            follows_version: false,
             nether: false,
             center: egui::Vec2::ZERO,
             blocks_per_point: 2.0,

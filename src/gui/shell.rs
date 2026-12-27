@@ -541,9 +541,9 @@ impl Tab {
         action
     }
 
-    /// A map of the user's own seed follows the version; one of a found seed stays with its search.
+    /// A map of the user's own seed follows the version; one of a found or kept seed stays with its own.
     fn redraw_for_version(&mut self, ctx: &egui::Context) {
-        let Some(map) = self.map.as_ref().filter(|map| !self.has_found(map.seed)) else {
+        let Some(map) = self.map.as_ref().filter(|map| map.follows_version) else {
             return;
         };
         let (state, open) = (map.state(), self.map_open);

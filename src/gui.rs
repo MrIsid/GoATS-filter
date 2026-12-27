@@ -1150,6 +1150,7 @@ impl Tab {
     /// another one is drawn for the given version, or the version of the form.
     fn inspect(&mut self, ctx: &egui::Context, seed: i64, mc_version: Option<i32>) {
         let version = usize::try_from(self.version).ok();
+        let follows_version = mc_version.is_none();
         let mc_version = mc_version.or_else(|| goats::filter::SUPPORTED_VERSIONS.get(version?).copied());
         // The marks of the search belong to the version that was searched.
         let found = self
@@ -1166,7 +1167,8 @@ impl Tab {
             (filter.mc_version, filter.spawn_point) = (mc_version?, false);
             Some(MapView::new(ctx, seed, &SeedInfo::default(), &filter))
         });
-        if let Some(map) = map {
+        if let Some(mut map) = map {
+            map.follows_version = follows_version;
             self.map = Some(map);
             self.map_open = true;
             self.opened = true;
@@ -1201,10 +1203,10 @@ impl Tab {
         }
         let first = self.run.as_ref().and_then(|run| {
             let results = run.shared.results.lock().unwrap();
-            results.first().map(|found| found.seed)
+            Some((results.first()?.seed, run.filter.mc_version))
         });
-        if let Some(seed) = first {
-            self.inspect(ctx, seed, None);
+        if let Some((seed, mc_version)) = first {
+            self.inspect(ctx, seed, Some(mc_version));
         }
     }
 
