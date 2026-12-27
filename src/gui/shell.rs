@@ -1038,8 +1038,10 @@ impl App {
         };
         let check = |on: bool, text: &str| format!("{}{text}", if on { "\u{2714} " } else { "     " });
         let mut search = false;
+        let free = title_bar::title_bar(ui, ui.max_rect()).shrink2(egui::vec2(10.0, 5.0));
+        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(free));
         egui::menu::bar(ui, |ui| {
-            ui.label(RichText::new("GoATS").strong().color(ACCENT));
+            title_bar::logo(ui, 16.0);
             ui.add_space(6.0);
             ui.menu_button("File", |ui| {
                 ui.set_min_width(230.0);
@@ -1235,6 +1237,7 @@ impl App {
         ui.add_space((ui.available_height() * 0.22).max(16.0));
         ui.vertical_centered(|ui| {
             ui.set_max_width(420.0);
+            title_bar::logo(ui, 64.0);
             ui.label(RichText::new("GoATS").size(30.0).strong().color(BRIGHT));
             ui.label(RichText::new("Find Minecraft seeds by what is near spawn").color(FAINT));
             ui.add_space(18.0);

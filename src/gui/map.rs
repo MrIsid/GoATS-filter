@@ -1069,9 +1069,6 @@ impl MapView {
             ui.horizontal(|ui| {
                 ui.add(egui::Image::new(self.icon(marker.kind)).fit_to_exact_size(egui::vec2(24.0, 24.0)));
                 ui.strong(marker.kind.name());
-                if !narrow {
-                    ui.monospace(format!("{x}, {z}"));
-                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     close = ui.button("\u{00D7}").on_hover_text("Close details").clicked();
                     let command = tp_command(self.mc_version, self.nether, x, z);
@@ -1083,10 +1080,8 @@ impl MapView {
             // The rest is text: lines need no room for a finger.
             ui.spacing_mut().interact_size.y = 18.0;
             ui.horizontal_wrapped(|ui| {
-                if narrow {
-                    ui.monospace(format!("{x}, {z}"));
-                    ui.weak("\u{00B7}");
-                }
+                ui.monospace(format!("{x}, {z}"));
+                ui.weak("\u{00B7}");
                 ui.weak(format!("Chunk {}, {}", x >> 4, z >> 4));
                 ui.weak("\u{00B7}");
                 if self.nether {
