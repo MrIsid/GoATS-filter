@@ -12,7 +12,7 @@
 //! The number of structure seeds per second is measured with the search itself.
 
 use crate::cubiomes::{mc, structure, Generator, Pos};
-use crate::filter::{within_chunks, Filter, List, SeedInfo};
+use crate::filter::{within_chunks, Filter, SeedInfo};
 use crate::filters::{desert_temple, ruined_portal, shipwreck};
 use crate::logic::{biome_filter, structure_filter, BiomeResult, Generators};
 use crate::rng::{JavaRng, MASK48};
@@ -222,11 +222,6 @@ fn tried(threads: usize, cancel: &AtomicBool, passes: impl Fn(i64) -> bool + Syn
 }
 
 impl Loot {
-    /// Whether no loot is asked for.
-    fn certain(&self) -> bool {
-        self.treasure == 1.0 && self.ship == 1.0 && self.temple == 1.0 && self.portal == 1.0
-    }
-
     /// Also returns the variance the sampled chances add, and whether each was seen at all.
     fn new(f: &Filter, threads: usize, cancel: &AtomicBool) -> (Self, f64, bool) {
         let v = f.mc_version;
@@ -326,11 +321,91 @@ impl Loot {
     }
 }
 
-/// Adds the positions that are not in the list yet.
-fn join<const N: usize>(list: &mut List<Pos, N>, more: &List<Pos, N>) {
-    for &pos in more.as_slice() {
-        if !list.as_slice().iter().any(|has| has.x == pos.x && has.z == pos.z) {
-            list.push(pos);
+/// The structures of a structure seed whose loot matters, before 1.18: the loot of each is the same
+/// in all its world seeds, which only differ in the structures they build.
+struct FixedLoot<'a> {
+    filter: &'a Filter,
+    /// Each structure's place and the chance that it has the loot: treasures, then ships, then temples.
+    places: Vec<(Pos, f64)>,
+    treasures: usize,
+    ships: usize,
+    /// The structures built by each world seed that passed, as a set of bits. No set is there twice.
+    worlds: Vec<u32>,
+}
+
+impl<'a> FixedLoot<'a> {
+    fn new(info: &SeedInfo, loot: &Loot, filter: &'a Filter) -> Self {
+        let mut places = Vec::new();
+        let mut add = |list: &[Pos], chance: f64| {
+            if chance < 1.0 {
+                places.extend(list.iter().map(|&pos| (pos, chance)));
+            }
+            places.len()
+        };
+        let treasures = add(info.buried_treasures.as_slice(), loot.treasure);
+        let ships = add(info.shipwrecks.as_slice(), loot.ship);
+        add(info.desert_temples.as_slice(), loot.temple);
+        FixedLoot {
+            filter,
+            places,
+            treasures,
+            ships,
+            worlds: Vec::new(),
+        }
+    }
+
+    /// Adds a world seed that passed. "result" has what the filters kept.
+    fn add(&mut self, result: &SeedInfo, overworld: &mut Generator) {
+        let mut built = 0;
+        for (i, &(pos, _)) in self.places.iter().enumerate() {
+            let is_built = if i < self.treasures {
+                overworld.viable_structure_pos(structure::TREASURE, pos) != 0
+            } else {
+                let kept = if i < self.ships {
+                    result.shipwrecks.as_slice()
+                } else {
+                    result.desert_temples.as_slice()
+                };
+                kept.iter().any(|has| has.x == pos.x && has.z == pos.z)
+            };
+            built |= u32::from(is_built) << i;
+        }
+        if !self.worlds.contains(&built) {
+            self.worlds.push(built);
+        }
+    }
+
+    /// Whether a world is a find when these of its structures have the loot.
+    fn is_find(&self, with_loot: u32) -> bool {
+        let holds = |from: usize, to: usize| (from..to).any(|i| with_loot & (1 << i) != 0);
+        let has = |i: &usize| with_loot & (1 << i) != 0;
+        let all = (0..self.treasures).filter(has).count() as i32;
+        let near = (0..self.treasures)
+            .filter(has)
+            .filter(|&i| within_chunks(self.places[i].0, self.filter.bt_range))
+            .count() as i32;
+        (self.treasures == 0 || near >= self.filter.bt_minimum && all <= self.filter.bt_maximum)
+            && (self.ships == self.treasures || holds(self.treasures, self.ships))
+            && (self.places.len() == self.ships || holds(self.ships, self.places.len()))
+    }
+
+    /// The chance that any of the worlds is a find: the sum over all ways to hand out the loot.
+    fn chance(&self) -> f64 {
+        let ever = self.worlds.iter().fold(0, |all, world| all | world);
+        let mut chance = 0.0;
+        // All subsets of the structures that are built at all.
+        let mut with_loot = ever;
+        loop {
+            if self.worlds.iter().any(|world| self.is_find(with_loot & world)) {
+                let each = self.places.iter().enumerate().filter(|(i, _)| ever & (1 << i) != 0);
+                chance += each
+                    .map(|(i, &(_, p))| if with_loot & (1 << i) != 0 { p } else { 1.0 - p })
+                    .product::<f64>();
+            }
+            if with_loot == 0 {
+                return chance;
+            }
+            with_loot = (with_loot - 1) & ever;
         }
     }
 }
@@ -386,43 +461,36 @@ pub fn estimate(filter: &Filter, threads: usize, cancel: &AtomicBool) -> Option<
                 let limited = filter.buried_treasure && filter.check_bt_loot;
                 // The logarithm of the chance that no world seed so far is a find.
                 let mut missed = 0.0;
-                let mut built: Option<(SeedInfo, i32)> = None;
+                let mut fixed = fixed_loot.then(|| FixedLoot::new(&info, &loot, filter));
                 for _ in 0..=BIOME_FAIL_LIMIT {
                     let seed = lower48 | ((source.next() >> 48) << 48) as i64;
                     let mut result = info;
                     match biome_filter(seed, &mut result, &relaxed, &mut gens) {
                         BiomeResult::Pass => {
+                            if let Some(fixed) = &mut fixed {
+                                fixed.add(&result, &mut gens.overworld);
+                                // Without loot to look for, one world that passes is enough.
+                                if fixed.places.is_empty() {
+                                    break;
+                                }
+                                continue;
+                            }
                             let outer = if limited {
                                 outer_treasures(&info, filter, &mut gens.overworld)
                             } else {
                                 0
                             };
-                            if !fixed_loot {
-                                missed += (-loot.of(&result, outer, filter)).ln_1p();
-                                if missed < -7.0 {
-                                    break;
-                                }
-                                continue;
+                            missed += (-loot.of(&result, outer, filter)).ln_1p();
+                            if missed < -7.0 {
+                                break;
                             }
-                            // Another world seed only helps if it builds other structures.
-                            let Some((all, least)) = &mut built else {
-                                built = Some((result, outer));
-                                if loot.certain() {
-                                    break;
-                                }
-                                continue;
-                            };
-                            join(&mut all.buried_treasures, &result.buried_treasures);
-                            join(&mut all.shipwrecks, &result.shipwrecks);
-                            join(&mut all.desert_temples, &result.desert_temples);
-                            *least = outer.min(*least);
                         }
                         BiomeResult::Fail => {}
                         BiomeResult::FailStructureSeed => break,
                     }
                 }
-                let found = match built {
-                    Some((all, outer)) => loot.of(&all, outer, filter),
+                let found = match fixed {
+                    Some(fixed) => fixed.chance() * loot.portal,
                     None => -f64::exp_m1(missed),
                 };
                 let mut sums = sums.lock().unwrap();
@@ -519,5 +587,32 @@ mod tests {
         assert_eq!(loot.of(&info, 0, &f), 0.5);
         // The two far ones must both lack the loot.
         assert_eq!(loot.of(&info, 2, &f), 0.125);
+    }
+
+    #[test]
+    fn worlds_are_not_mixed() {
+        let loot = Loot {
+            treasure: 0.5,
+            ship: 1.0,
+            temple: 1.0,
+            portal: 1.0,
+        };
+        let f = Filter {
+            bt_range: 8,
+            bt_minimum: 1,
+            bt_maximum: 1,
+            ..Default::default()
+        };
+        let mut info = SeedInfo::default();
+        info.buried_treasures.push(Pos { x: 9, z: 9 });
+        info.buried_treasures.push(Pos { x: 25, z: 9 });
+        let mut fixed = FixedLoot::new(&info, &loot, &f);
+        assert_eq!(fixed.chance(), 0.0);
+        // Both in one world: exactly one may have the loot.
+        fixed.worlds = vec![0b11];
+        assert_eq!(fixed.chance(), 0.5);
+        // One in each of two worlds: one with the loot is enough, both are fine too.
+        fixed.worlds = vec![0b01, 0b10];
+        assert_eq!(fixed.chance(), 0.75);
     }
 }
