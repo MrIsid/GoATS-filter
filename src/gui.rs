@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+mod forecast;
 mod icons;
 mod map;
 mod shell;
@@ -64,6 +65,8 @@ struct Run {
     /// A finished search as written in the session file, and its number of seeds: writing
     /// thousands of seeds takes longer than a frame.
     text: RefCell<(usize, String)>,
+    /// How long it was expected to take per seed.
+    estimate: Option<goats::estimate::Estimate>,
 }
 
 impl Run {
@@ -94,6 +97,7 @@ struct Tab {
     map_seed: String,
     message: String,
     run: Option<Run>,
+    forecast: Option<forecast::Forecast>,
     map: Option<MapView>,
     map_open: bool,
     /// Set by a new search: the first seed it finds opens on the map, unless the map shows a seed
@@ -598,6 +602,7 @@ impl Tab {
             code,
             hashed: Cell::default(),
             text: RefCell::default(),
+            estimate: self.forecast.take().and_then(|forecast| forecast.result()),
         });
 
         let ctx = ctx.clone();
@@ -678,6 +683,7 @@ impl Tab {
                     code: run.code.clone(),
                     hashed: Cell::default(),
                     text: RefCell::default(),
+                    estimate: None,
                 })
             }
             None => None,
@@ -1137,6 +1143,7 @@ impl Tab {
             map_seed: String::new(),
             message: String::new(),
             run: None,
+            forecast: None,
             map: None,
             map_open: false,
             show_first: false,
@@ -2256,6 +2263,7 @@ mod tests {
             code: tab.saved_code(),
             hashed: Cell::default(),
             text: RefCell::default(),
+            estimate: None,
         });
         let mut last = tab.fingerprint();
         for seed in 0..5 {

@@ -1,5 +1,5 @@
 //! Compares the estimated time of searches with how long they really take.
-//! cargo run --release --example estimate_check [seconds per search]
+//! cargo run --release --example estimate_check [seconds per search] [part of the names to check]
 
 use goats::cubiomes::mc;
 use goats::estimate::{estimate, Estimate};
@@ -214,11 +214,43 @@ fn main() {
                 ..ship(village(on(v21), 5), 6, 0b111, none)
             }
         }),
+        (
+            "slow: 1.21.11 village + ship 3 diamonds",
+            ship(village(on(v2111), 6), 8, 0b011, diamonds(3)),
+        ),
+        ("slow: 1.21.11 village + temple 5 diamonds + ship 1 diamond", {
+            let loot = DtLootRequirements {
+                diamond: 5,
+                ..Default::default()
+            };
+            ship(temple(village(on(v2111), 8), 12, loot), 10, 0b011, diamonds(1))
+        }),
+        ("slow: 1.21.11 nether + village + portal looting 3 + treasure", {
+            let looting = RpLootRequirements {
+                looting: 3,
+                ..Default::default()
+            };
+            let loot = BtLoot {
+                diamond: 1,
+                ..Default::default()
+            };
+            treasure(portal(nether(village(on(v2111), 6), 8), 8, looting), 6, 1, loot)
+        }),
+        ("slow: 1.21 five treasures", treasure(on(v21), 6, 5, BtLoot::default())),
+        (
+            "slow: 1.16 ship, 3 diamonds + village",
+            ship(village(on(v16), 5), 8, 0b011, diamonds(3)),
+        ),
+        (
+            "slow: 1.21.11 ship, 4 diamonds, wide",
+            ship(on(v2111), 24, 0b011, diamonds(4)),
+        ),
     ];
 
     println!("| Search | Estimated, s | Real, s | Finds | Estimated / real |");
     println!("|---|---|---|---|---|");
-    for (name, filter) in cases {
+    let wanted = std::env::args().nth(2).unwrap_or_default();
+    for (name, filter) in cases.into_iter().filter(|case| case.0.contains(&wanted)) {
         let start = Instant::now();
         let guess = estimate(&filter, threads, &AtomicBool::new(false)).unwrap();
         let took = start.elapsed().as_secs_f64();

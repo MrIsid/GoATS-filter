@@ -5,12 +5,33 @@ use crate::filter::{BtLoot, DtLootRequirements, RpLootRequirements, ShipLootRequ
 use crate::filters::{buried_treasure, shipwreck};
 use crate::loot::{self, Entry, Pool, Then};
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 /// Amounts of up to six tracked things.
 type Counts = [u16; 6];
 
+/// Hashes the few small numbers of Counts; the standard hasher takes most of the time here.
+#[derive(Default)]
+struct QuickHasher(u64);
+
+impl Hasher for QuickHasher {
+    fn finish(&self) -> u64 {
+        self.0 ^ (self.0 >> 32)
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut word = [0; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.0 = (self.0.rotate_left(5) ^ u64::from_le_bytes(word)).wrapping_mul(0x517cc1b727220a95);
+        }
+    }
+}
+
+type Chances = HashMap<Counts, f64, BuildHasherDefault<QuickHasher>>;
+
 /// The chance of every possible content.
-struct Odds(HashMap<Counts, f64>);
+struct Odds(Chances);
 
 fn only(slot: usize, count: i32) -> Counts {
     let mut counts = Counts::default();
@@ -65,11 +86,11 @@ fn row_outcomes(rows: &[[i32; 3]]) -> Vec<(Counts, f64)> {
 
 impl Odds {
     fn nothing() -> Self {
-        Odds(HashMap::from([(Counts::default(), 1.0)]))
+        Odds(Chances::from_iter([(Counts::default(), 1.0)]))
     }
 
     fn and(&self, outcomes: &[(Counts, f64)], cap: &Counts) -> Odds {
-        let mut odds = HashMap::with_capacity(self.0.len() * 2);
+        let mut odds = Chances::default();
         for (a, p) in &self.0 {
             for (b, q) in outcomes {
                 let sum = std::array::from_fn(|i| a[i].saturating_add(b[i]).min(cap[i]));
@@ -81,7 +102,7 @@ impl Odds {
 
     /// Adds "min" to "max" rolls, each number as likely as the others.
     fn rolls(self, (min, max): (i32, i32), outcomes: &[(Counts, f64)], cap: &Counts) -> Odds {
-        let mut merged = HashMap::new();
+        let mut merged = Chances::default();
         for (counts, chance) in outcomes {
             let counts: Counts = std::array::from_fn(|i| counts[i].min(cap[i]));
             *merged.entry(counts).or_insert(0.0) += chance;
@@ -89,7 +110,7 @@ impl Odds {
         let outcomes: Vec<_> = merged.into_iter().collect();
 
         let mut rolled = self;
-        let mut sum = HashMap::new();
+        let mut sum = Chances::default();
         for rolls in 0..=max {
             if rolls >= min {
                 for (counts, p) in &rolled.0 {
@@ -185,6 +206,17 @@ pub fn ship(required: &ShipLootRequirements, allowed_types: i32, mc_version: i32
 /// The chance that the four chests of a desert pyramid together hold at least this. From 1.21 on.
 pub fn temple(required: &DtLootRequirements, mc_version: i32) -> Option<f64> {
     let r = required;
+    if r.gunpowder > 0 {
+        // Gunpowder comes from a pool without any of the others, so its chance is separate.
+        let powder = DtLootRequirements {
+            gunpowder: r.gunpowder,
+            ..Default::default()
+        };
+        let others = DtLootRequirements { gunpowder: 0, ..*r };
+        if others != DtLootRequirements::default() {
+            return Some(temple(&powder, mc_version)? * temple(&others, mc_version)?);
+        }
+    }
     let cap = capped([r.iron, r.gold, r.diamond, r.emerald, r.gunpowder, r.god_apple]);
     let mut odds = Odds::nothing();
     for _ in 0..4 {
@@ -414,5 +446,38 @@ mod tests {
             }),
             0.0
         );
+    }
+
+    #[test]
+    fn large_requirements_are_calculated() {
+        let wanted = DtLootRequirements {
+            iron: 20,
+            gold: 20,
+            diamond: 6,
+            emerald: 10,
+            gunpowder: 40,
+            god_apple: 2,
+        };
+        let chance = temple(&wanted, mc::MC_1_21).unwrap();
+        assert!(chance > 0.0 && chance < 1e-15);
+        let wanted = RpLootRequirements {
+            iron: 6,
+            gold: 30,
+            light: 1,
+            obby: 6,
+            looting: 1,
+        };
+        // More than eight picks can give.
+        assert_eq!(portal(&wanted, mc::MC_1_21), Some(0.0));
+        let wanted = ShipLootRequirements {
+            iron: 15,
+            gold: 10,
+            emerald: 15,
+            diamond: 4,
+            carrot: 30,
+            wheat: 30,
+            tnt: 3,
+        };
+        assert_eq!(ship(&wanted, 1, mc::MC_1_21), Some(0.0));
     }
 }

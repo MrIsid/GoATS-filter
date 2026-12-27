@@ -191,6 +191,7 @@ impl App {
         let narrow = self.size == Size::Narrow;
         let (tab, threads) = (&mut self.tabs[self.active], &mut self.threads);
         let running = tab.running();
+        tab.forecast(ui.ctx(), *threads);
         let open = self.open_filter.take();
         let mut head = |ui: &mut egui::Ui, tab: &mut Tab| {
             bar(CARD, 12, 10).show(ui, |ui| action = tab.search_ui(ui));

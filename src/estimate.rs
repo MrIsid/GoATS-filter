@@ -11,11 +11,11 @@
 //!
 //! The number of structure seeds per second is measured with the search itself.
 
-use crate::cubiomes::mc;
+use crate::cubiomes::{mc, Pos};
 use crate::filter::{Filter, SeedInfo};
 use crate::filters::{desert_temple, ruined_portal, shipwreck};
 use crate::logic::{biome_filter, structure_filter, BiomeResult, Generators};
-use crate::rng::MASK48;
+use crate::rng::{JavaRng, MASK48};
 use crate::search::{run_with, Control, SeedSource, BIOME_FAIL_LIMIT};
 use crate::{loot, odds};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -232,7 +232,12 @@ impl Loot {
             seen &= share.seen;
             share.chance
         };
-        let pos = crate::cubiomes::Pos { x: 160, z: 160 };
+        // The old random numbers of neighbouring chunks are alike, so the place matters: any near the origin.
+        let place = |seed: i64| {
+            let mut rng = JavaRng::new(!seed);
+            let mut chunk = || 16 * (rng.next_int(20) - 10);
+            Pos { x: chunk(), z: chunk() }
+        };
         let calculated = loot::supported(v);
 
         let mut loot = Loot {
@@ -255,7 +260,7 @@ impl Loot {
                     .count();
                 let both = sample(&|seed| {
                     let mut info = SeedInfo::default();
-                    info.shipwrecks.push(pos);
+                    info.shipwrecks.push(place(seed));
                     shipwreck::shipwreck_type(seed, &mut info, f.ship_types)
                         && shipwreck::shipwreck_loot(seed, &mut info, &f.ship_loot, v)
                 });
@@ -267,7 +272,7 @@ impl Loot {
             loot.temple = chance.unwrap_or_else(|| {
                 sample(&|seed| {
                     let mut info = SeedInfo::default();
-                    info.desert_temples.push(pos);
+                    info.desert_temples.push(place(seed));
                     desert_temple::desert_temple_loot(seed, &mut info, &f.dt_loot, v)
                 })
             });
@@ -275,11 +280,13 @@ impl Loot {
         if f.ruined_portal && f.check_rp_loot {
             let chance = odds::portal(&f.rp_loot, v).filter(|_| calculated);
             loot.portal = chance.unwrap_or_else(|| {
-                let info = SeedInfo {
-                    ruined_portal: Some(pos),
-                    ..Default::default()
-                };
-                sample(&|seed| ruined_portal::portal_loot(seed, &info, &f.rp_loot, v))
+                sample(&|seed| {
+                    let info = SeedInfo {
+                        ruined_portal: Some(place(seed)),
+                        ..Default::default()
+                    };
+                    ruined_portal::portal_loot(seed, &info, &f.rp_loot, v)
+                })
             });
         }
         (loot, variance, seen)
