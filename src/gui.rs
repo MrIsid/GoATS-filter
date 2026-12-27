@@ -373,8 +373,14 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     if ui.is_rect_visible(rect) {
         let how_on = ui.ctx().animate_bool_responsive(response.id, *on);
         let enabled = ui.is_enabled();
+        // On a light theme the white knob needs a darker track.
+        let off = if theme().dark {
+            theme().control
+        } else {
+            theme().control.lerp_to_gamma(theme().faint, 0.45)
+        };
         let track = if enabled {
-            theme().control.lerp_to_gamma(theme().accent, how_on)
+            off.lerp_to_gamma(theme().accent, how_on)
         } else {
             theme().control.gamma_multiply(0.5)
         };
@@ -1810,7 +1816,8 @@ impl App {
                 });
             });
             if self.collections.is_empty() {
-                ui.weak("Keep seeds here from the menu of a found seed, or start an empty collection.");
+                let hint = "Keep seeds here from the menu of a found seed, or start an empty collection.";
+                ui.label(egui::RichText::new(hint).color(theme().faint));
             }
             ui.horizontal_wrapped(|ui| {
                 for (index, collection) in self.collections.iter().enumerate() {
