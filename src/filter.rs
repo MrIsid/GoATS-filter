@@ -126,6 +126,17 @@ pub struct RpLootRequirements {
 }
 
 impl RpLootRequirements {
+    /// Moves a wish for Looting to the field that this version reads.
+    pub fn use_version(&mut self, version: i64) {
+        if version >= 21 {
+            self.enchant = self.wish().unwrap_or_default();
+            self.looting = 0;
+        } else if loot::enchantment_name(self.enchant.enchant) == Some("looting") {
+            self.looting = self.enchant.level;
+            self.enchant = RpEnchant::default();
+        }
+    }
+
     /// The enchanted item asked for, with a level of Looting read as a sword that has it.
     pub fn wish(&self) -> Option<RpEnchant> {
         if self.enchant.enchant > 0 {
@@ -429,6 +440,9 @@ impl Filter {
         }
 
         f.end_cage = flag!();
+        if f.end_cage {
+            f.cage_limit = int!();
+        }
 
         // After everything else, so that codes without it keep their meaning.
         let enchant = RpEnchant {
@@ -444,9 +458,6 @@ impl Filter {
             }
             f.rp_loot.enchant = enchant;
             f.check_rp_loot = true;
-        }
-        if f.end_cage {
-            f.cage_limit = int!();
         }
 
         // Structures that do not exist in the selected version are switched off.
@@ -579,12 +590,12 @@ impl Filter {
             put(&[mask(self.dt_quadrants, "desert temple quadrant")?]);
         }
         put(&[self.end_cage as i64]);
+        if self.end_cage {
+            put(&[self.cage_limit as i64]);
+        }
         let e = self.rp_loot.enchant;
         if self.ruined_portal && version >= 21 && e.enchant != 0 {
             put(&[e.item, e.enchant, e.level].map(i64::from));
-        }
-        if self.end_cage {
-            put(&[self.cage_limit as i64]);
         }
 
         Ok(code.iter().map(i64::to_string).collect::<Vec<_>>().join(" "))
@@ -640,6 +651,9 @@ mod tests {
              1 9 3 3 3 3 0 1 15 1 5",
             // A portal with a golden pickaxe that has Fortune 3.
             "22 10 0 0 0 0 0 1 9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 20 3",
+            // The same with an End cage limit, and that limit alone.
+            "22 10 0 0 0 0 0 1 9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 80 3 20 3",
+            "22 10 0 0 0 0 0 1 9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 80",
         ];
         for code in codes {
             let version = code.split(' ').next().unwrap().parse().unwrap();
@@ -660,6 +674,28 @@ mod tests {
         assert!(!wish.accepts("golden_pickaxe", "fortune", 2));
         assert!(!wish.accepts("golden_shovel", "fortune", 3));
         assert!(Filter::parse("22 10 0 0 0 0 0 1 9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 10 20 3").is_err());
+    }
+
+    #[test]
+    fn end_cage_limit_is_not_an_enchantment() {
+        let plain = Filter::parse("22 10 0 0 0 0 0 1 9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 80").unwrap();
+        assert_eq!((plain.cage_limit, plain.rp_loot.wish()), (80, None));
+        let both = Filter::parse("22 10 0 0 0 0 0 1 9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 80 3 20 3").unwrap();
+        assert_eq!(both.cage_limit, 80);
+        assert!(both.rp_loot.wish().is_some());
+    }
+
+    #[test]
+    fn looting_is_kept_between_versions() {
+        let mut loot = RpLootRequirements {
+            looting: 2,
+            ..Default::default()
+        };
+        let before = loot;
+        loot.use_version(21);
+        assert!(loot.looting == 0 && loot.enchant.accepts("golden_sword", "looting", 2));
+        loot.use_version(20);
+        assert_eq!(loot, before);
     }
 
     #[test]

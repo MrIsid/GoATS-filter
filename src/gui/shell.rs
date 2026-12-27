@@ -620,6 +620,7 @@ impl Tab {
                 for version in (FIRST_VERSION..=LAST_VERSION).rev() {
                     if menu_item(ui, self.version == version, &version_name(version)).clicked() {
                         self.version = version;
+                        self.filter.rp_loot.use_version(version);
                         ui.memory_mut(|memory| memory.close_popup());
                     }
                 }

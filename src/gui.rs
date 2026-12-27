@@ -971,10 +971,7 @@ impl Tab {
                 ui.checkbox(&mut f.lava_portal, "Portal with lava");
                 let l = &mut f.rp_loot;
                 let enchantments = v.version >= 21;
-                if enchantments && l.looting > 0 {
-                    l.enchant = l.wish().unwrap_or_default();
-                    l.looting = 0;
-                }
+                l.use_version(v.version);
                 let mut items = vec![
                     ("iron", &mut l.iron, 16),
                     ("gold", &mut l.gold, 64),
