@@ -1117,48 +1117,48 @@ impl App {
                     ui.close_menu();
                 }
                 item(ui, "About GoATS", true, Action::Help(Help::About));
-                // The search field in the middle, if the menus leave room for it.
-                let bar = ui.max_rect();
-                let width = 420.0_f32.min(bar.right() - ui.cursor().left() - 16.0);
-                let left = (ctx.screen_rect().center().x - width / 2.0).max(ui.cursor().left() + 8.0);
-                if width >= 140.0 {
-                    let rect = Rect::from_min_size(
-                        egui::pos2(left, bar.top()),
-                        egui::vec2(width.min(bar.right() - left), bar.height()),
-                    );
-                    let field = ui.interact(rect, ui.id().with("search"), Sense::click());
-                    let line = if field.hovered() { FAINT } else { LINE };
-                    let painter = ui.painter();
-                    painter.rect(
-                        rect,
-                        5.0,
-                        BACKGROUND,
-                        Stroke::new(1.0_f32, line),
-                        egui::StrokeKind::Inside,
-                    );
-                    let font = egui::TextStyle::Small.resolve(ui.style());
-                    let keys = ctx.format_shortcut(&command(Key::K));
-                    painter.text(
-                        rect.right_center() - egui::vec2(10.0, 0.0),
-                        Align2::RIGHT_CENTER,
-                        keys,
-                        font.clone(),
-                        FAINT,
-                    );
-                    let clip = painter.with_clip_rect(rect.with_max_x(rect.right() - 60.0));
-                    let hint = "Search seeds, places, filters, commands";
-                    clip.text(
-                        rect.left_center() + egui::vec2(10.0, 0.0),
-                        Align2::LEFT_CENTER,
-                        hint,
-                        font,
-                        FAINT,
-                    );
-                    if field.clicked() {
-                        search = true;
-                    }
-                }
             });
+            // The search field in the middle, if the menus leave room for it.
+            let bar = ui.max_rect();
+            let width = 420.0_f32.min(bar.right() - ui.cursor().left() - 16.0);
+            let left = (ctx.screen_rect().center().x - width / 2.0).max(ui.cursor().left() + 8.0);
+            if width >= 140.0 {
+                let rect = Rect::from_min_size(
+                    egui::pos2(left, bar.top()),
+                    egui::vec2(width.min(bar.right() - left), bar.height()),
+                );
+                let field = ui.interact(rect, ui.id().with("search"), Sense::click());
+                let line = if field.hovered() { FAINT } else { LINE };
+                let painter = ui.painter();
+                painter.rect(
+                    rect,
+                    5.0,
+                    BACKGROUND,
+                    Stroke::new(1.0_f32, line),
+                    egui::StrokeKind::Inside,
+                );
+                let font = egui::TextStyle::Small.resolve(ui.style());
+                let keys = ctx.format_shortcut(&command(Key::K));
+                painter.text(
+                    rect.right_center() - egui::vec2(10.0, 0.0),
+                    Align2::RIGHT_CENTER,
+                    keys,
+                    font.clone(),
+                    FAINT,
+                );
+                let clip = painter.with_clip_rect(rect.with_max_x(rect.right() - 60.0));
+                let hint = "Search seeds, places, filters, commands";
+                clip.text(
+                    rect.left_center() + egui::vec2(10.0, 0.0),
+                    Align2::LEFT_CENTER,
+                    hint,
+                    font,
+                    FAINT,
+                );
+                if field.clicked() {
+                    search = true;
+                }
+            }
         });
         action.or(search.then_some(Action::Palette))
     }
