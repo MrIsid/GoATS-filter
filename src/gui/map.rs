@@ -77,7 +77,7 @@ impl Kind {
         Kind::MagmaRavine,
     ];
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Kind::Spawn => "Spawn",
             Kind::Stronghold => "Stronghold",
@@ -607,6 +607,47 @@ impl MapView {
             }
             ui.menu_button("Structures", |ui| self.kinds_ui(ui));
         });
+    }
+
+    /// Moves the view to a block of the dimension that is shown.
+    pub fn fly_to(&mut self, x: f32, z: f32) {
+        self.glide = egui::Vec2::ZERO;
+        self.flight = Some((egui::vec2(x, z), self.blocks_per_point.min(2.0)));
+    }
+
+    /// For each kind on the part of the map drawn so far, the one closest to spawn and its distance.
+    pub fn nearest(&self) -> Vec<(Kind, Pos, f32)> {
+        let spawn = self.spawn.unwrap_or_default();
+        let scale = if self.nether { 8.0 } else { 1.0 };
+        let mut best: HashMap<Kind, (Pos, f32)> = HashMap::new();
+        let areas = self
+            .areas
+            .iter()
+            .filter(|(job, _)| matches!(job, Job::Structures { nether, .. } if *nether == self.nether));
+        let strongholds = self.strongholds.iter().filter(|_| !self.nether);
+        let markers = areas
+            .flat_map(|(_, markers)| markers.iter().copied())
+            .chain(strongholds.map(|&pos| Marker {
+                kind: Kind::Stronghold,
+                pos,
+            }));
+        for Marker { kind, pos } in markers {
+            let away = (pos.x as f32 - spawn.x as f32 / scale).hypot(pos.z as f32 - spawn.z as f32 / scale);
+            if best.get(&kind).is_none_or(|(_, nearest)| away < *nearest) {
+                best.insert(kind, (pos, away));
+            }
+        }
+        let order = Kind::ALL.iter();
+        order
+            .filter_map(|kind| best.get(kind).map(|(pos, away)| (*kind, *pos, *away)))
+            .collect()
+    }
+
+    /// Shows a structure: moves there and opens its details.
+    pub fn show(&mut self, kind: Kind, pos: Pos) {
+        self.hidden.remove(&kind);
+        self.fly_to(pos.x as f32, pos.z as f32);
+        (self.selected, self.selected_at) = (Some(Marker { kind, pos }), Instant::now());
     }
 
     fn fly_to_spawn(&mut self) {

@@ -191,6 +191,7 @@ impl App {
         let narrow = self.size == Size::Narrow;
         let (tab, query, threads) = (&mut self.tabs[self.active], &mut self.filter_query, &mut self.threads);
         let running = tab.running();
+        let open = self.open_filter.take();
         let mut head = |ui: &mut egui::Ui, tab: &mut Tab| {
             bar(CARD, 12, 10).show(ui, |ui| action = tab.search_ui(ui));
             ui.separator();
@@ -214,7 +215,7 @@ impl App {
                     );
                 });
             ui.push_id(tab.id, |ui| {
-                ui.add_enabled_ui(!running, |ui| tab.filters_ui(ui, query));
+                ui.add_enabled_ui(!running, |ui| tab.filters_ui(ui, query, open));
             });
             // The menu that holds this in a larger window is not shown in a narrow one.
             if narrow && query.is_empty() {

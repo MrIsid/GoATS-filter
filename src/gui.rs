@@ -130,6 +130,8 @@ pub struct App {
     screen: Screen,
     /// The text of the field that narrows the filter list.
     filter_query: String,
+    /// The filter picked in the search field, until its row has opened.
+    open_filter: Option<&'static str>,
     /// Workspace files opened or saved lately, newest first.
     recent: Vec<PathBuf>,
     prompt: Option<Prompt>,
@@ -772,11 +774,12 @@ impl Tab {
         }
     }
 
-    fn filters_ui(&mut self, ui: &mut egui::Ui, query: &str) {
+    fn filters_ui(&mut self, ui: &mut egui::Ui, query: &str, open: Option<&'static str>) {
         let v = &Look {
             version: self.version,
             filter: self.filter.clone(),
             query: query.trim().to_lowercase(),
+            open,
         };
         let f = &mut self.filter;
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -1283,6 +1286,9 @@ enum Action {
     Ask(Question),
     Palette,
     GoTo(i64),
+    GoToBlock(i32, i32),
+    ShowStructure(map::Kind, Pos),
+    OpenFilter(&'static str),
     Show(Screen),
     TextSize(f32),
     CopyCode,
@@ -1321,6 +1327,7 @@ impl App {
             drawer_open: false,
             screen: Screen::Filters,
             filter_query: String::new(),
+            open_filter: None,
             recent: Vec::new(),
             prompt: None,
             palette: None,
@@ -1596,6 +1603,27 @@ impl App {
             Action::GoTo(seed) => {
                 let ctx = self.ctx.clone();
                 self.tabs[self.active].inspect(&ctx, seed, None);
+            }
+            Action::GoToBlock(x, z) => {
+                if let Some(map) = &mut self.tabs[self.active].map {
+                    map.fly_to(x as f32, z as f32);
+                    self.tabs[self.active].opened = true;
+                }
+            }
+            Action::ShowStructure(kind, pos) => {
+                if let Some(map) = &mut self.tabs[self.active].map {
+                    map.show(kind, pos);
+                    self.tabs[self.active].opened = true;
+                }
+            }
+            Action::OpenFilter(title) => {
+                self.filter_query.clear();
+                self.open_filter = Some(title);
+                match self.size {
+                    Size::Wide => self.filters_open = true,
+                    Size::Medium => self.drawer_open = true,
+                    Size::Narrow => self.screen = Screen::Filters,
+                }
             }
             Action::CopyCode => match self.tabs[self.active].code() {
                 Ok(code) => self.ctx.copy_text(code),
