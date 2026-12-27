@@ -1084,11 +1084,7 @@ impl Tab {
             } else if primary_button(ui, "\u{25B6}  Start search", ACCENT).clicked() {
                 self.start(&ctx, threads);
             }
-            if let Some(run) = &mut self.run {
-                // Read the flag again: a search started by the button above is not finished.
-                if run.shared.finished.load(Ordering::Relaxed) && run.elapsed.is_none() {
-                    run.elapsed = Some(run.started.elapsed());
-                }
+            if let Some(run) = &self.run {
                 let elapsed = run.elapsed.unwrap_or_else(|| run.started.elapsed()).as_secs_f64();
                 let checked = run.shared.control.checked.load(Ordering::Relaxed);
                 let found = run.shared.results.lock().unwrap().len();
@@ -2211,6 +2207,12 @@ impl eframe::App for App {
         if self.self_test.is_some() {
             if let Err(error) = self.self_test_step(ctx) {
                 self.finish_self_test(ctx, Err(error));
+            }
+        }
+        // Also for tabs in the background, whose searches end unseen.
+        for run in self.tabs.iter_mut().filter_map(|tab| tab.run.as_mut()) {
+            if run.shared.finished.load(Ordering::Relaxed) && run.elapsed.is_none() {
+                run.elapsed = Some(run.started.elapsed());
             }
         }
         // While a dialog asks something, the shortcuts must not change the tabs under it.
