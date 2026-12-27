@@ -2,6 +2,7 @@
 //! and the per-seed record of what the filters found.
 
 use crate::cubiomes::{mc, Pos};
+use crate::loot;
 
 /// Fixed-capacity list, mirroring the bounded arrays of the original SeedInfo.
 #[derive(Clone, Copy, Debug)]
@@ -93,13 +94,46 @@ pub struct SeedInfo {
     pub bt_loot: BtLoot,
 }
 
+/// An enchanted golden item asked of a portal chest, from 1.21 on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RpEnchant {
+    /// 1 and up for loot::GOLDEN_ITEMS, 0 for any of them.
+    pub item: i32,
+    /// 1 and up for loot::ENCHANTMENTS, 0 when no enchantment is asked for.
+    pub enchant: i32,
+    /// The lowest level that will do.
+    pub level: i32,
+}
+
+impl RpEnchant {
+    pub fn accepts(&self, item: &str, enchant: &str, level: i32) -> bool {
+        self.enchant > 0
+            && loot::enchantment_name(self.enchant) == Some(enchant)
+            && (self.item == 0 || loot::golden_item(self.item) == Some(item))
+            && level >= self.level
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RpLootRequirements {
     pub iron: i32,
     pub gold: i32,
     pub light: i32,
     pub obby: i32,
+    /// Before 1.21; from then on "enchant" takes its place when set.
     pub looting: i32,
+    pub enchant: RpEnchant,
+}
+
+impl RpLootRequirements {
+    /// The enchanted item asked for, with a level of Looting read as a sword that has it.
+    pub fn wish(&self) -> Option<RpEnchant> {
+        if self.enchant.enchant > 0 {
+            Some(self.enchant)
+        } else {
+            (self.looting > 0).then(|| loot::looting_sword(self.looting))
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -293,6 +327,7 @@ impl Filter {
                 light: int!(),
                 obby: int!(),
                 looting: int!(),
+                enchant: RpEnchant::default(),
             };
             let l = f.rp_loot;
             f.check_rp_loot = l.iron != 0 || l.gold != 0 || l.light != 0 || l.obby != 0 || l.looting != 0;
@@ -394,6 +429,17 @@ impl Filter {
         }
 
         f.end_cage = flag!();
+
+        // After everything else, so that codes without it keep their meaning.
+        let enchant = RpEnchant {
+            item: int!(),
+            enchant: int!(),
+            level: int!(),
+        };
+        if f.ruined_portal && f.mc_version >= mc::MC_1_21 && enchant.enchant != 0 {
+            f.rp_loot.enchant = enchant;
+            f.check_rp_loot = true;
+        }
         if f.end_cage {
             f.cage_limit = int!();
         }
@@ -528,6 +574,10 @@ impl Filter {
             put(&[mask(self.dt_quadrants, "desert temple quadrant")?]);
         }
         put(&[self.end_cage as i64]);
+        let e = self.rp_loot.enchant;
+        if self.ruined_portal && version >= 21 && e.enchant != 0 {
+            put(&[e.item, e.enchant, e.level].map(i64::from));
+        }
         if self.end_cage {
             put(&[self.cage_limit as i64]);
         }

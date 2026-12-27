@@ -59,12 +59,12 @@ fn outcomes(pool: &Pool, mc_version: i32, worth: impl Fn(&str, i32) -> Counts) -
                 let each = chance / f64::from(max - min + 1);
                 outcomes.extend((min..=max).map(|count| (worth(item, count), each)));
             }
-            // Looting on a sword is the only enchantment asked for; it counts by its level.
-            Then::Enchanted if item == "golden_sword" => {
+            // Only of these can an enchantment be asked for: "item:enchantment", counted by its level.
+            Then::Enchanted if item.starts_with("golden_") => {
                 let options = loot::enchantments(item, mc_version);
                 for &(enchant, levels) in &options {
                     let each = chance / options.len() as f64 / f64::from(levels);
-                    outcomes.extend((1..=levels).map(|level| (worth(enchant, level), each)));
+                    outcomes.extend((1..=levels).map(|level| (worth(&format!("{item}:{enchant}"), level), each)));
                 }
             }
             _ => outcomes.push((worth(item, 1), chance)),
@@ -240,14 +240,15 @@ pub fn temple(required: &DtLootRequirements, mc_version: i32) -> Option<f64> {
 pub fn portal(required: &RpLootRequirements, mc_version: i32) -> Option<f64> {
     let r = required;
     let light = i32::from(r.light != 0);
-    // Iron and gold in nuggets, obsidian, something to light with, flint, the level of Looting.
+    let wish = r.wish();
+    // Iron and gold in nuggets, obsidian, something to light with, flint, the enchanted item.
     let cap = capped([
         9 * (r.iron + light),
         9 * r.gold,
         r.obby,
         light,
         light,
-        i32::from(r.looting > 0),
+        i32::from(wish.is_some()),
     ]);
     let mut odds = Odds::nothing();
     for pool in loot::table("ruined_portal", mc_version)?.into_iter().flatten() {
@@ -259,17 +260,22 @@ pub fn portal(required: &RpLootRequirements, mc_version: i32) -> Option<f64> {
             "obsidian" => only(2, count),
             "flint_and_steel" | "fire_charge" => only(3, 1),
             "flint" => only(4, 1),
-            // The best sword counts, not the sum.
-            "looting" if count >= r.looting => only(5, 1),
-            _ => Counts::default(),
+            _ => match (item.split_once(':'), wish) {
+                (Some((item, enchant)), Some(wish)) if wish.accepts(item, enchant, count) => only(5, 1),
+                _ => Counts::default(),
+            },
         });
         odds = odds.rolls(pool.rolls, &rolled, &cap);
     }
-    Some(odds.chance(|&[iron, gold, obsidian, lighter, flint, looting]| {
+    Some(odds.chance(|&[iron, gold, obsidian, lighter, flint, enchanted]| {
         // Without a lighter, an iron ingot and flint make one.
         let make = light == 1 && lighter == 0;
         let iron = i32::from(iron) / 9 - i32::from(make);
-        (!make || flint > 0 && iron >= 0) && iron >= r.iron && gold >= cap[1] && obsidian >= cap[2] && looting >= cap[5]
+        (!make || flint > 0 && iron >= 0)
+            && iron >= r.iron
+            && gold >= cap[1]
+            && obsidian >= cap[2]
+            && enchanted >= cap[5]
     }))
 }
 

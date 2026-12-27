@@ -19,7 +19,7 @@ mod workspace;
 
 use eframe::egui;
 use goats::cubiomes::Pos;
-use goats::filter::{version_number, Filter, SeedInfo};
+use goats::filter::{version_number, Filter, RpEnchant, SeedInfo};
 use goats::search::{self, Control};
 use map::MapView;
 use shell::{group, section, Help, Look, Palette, Prompt};
@@ -366,6 +366,69 @@ fn apply_theme(ctx: &egui::Context, touch: bool) {
     ctx.set_theme(own);
     ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(system));
     ctx.all_styles_mut(|s| *s = style.clone());
+}
+
+/// "golden_sword" and "curse" names as text: "Golden sword", "Curse of vanishing".
+fn game_name(name: &str) -> String {
+    let words = match name {
+        "binding_curse" => "curse of binding".to_owned(),
+        "vanishing_curse" => "curse of vanishing".to_owned(),
+        _ => name.replace('_', " "),
+    };
+    words[..1].to_uppercase() + &words[1..]
+}
+
+/// Picks the enchanted golden item a portal chest must hold.
+fn portal_enchantment(ui: &mut egui::Ui, wish: &mut RpEnchant) {
+    use goats::loot::{enchantment_name, golden_item, portal_enchantments, GOLDEN_ITEMS};
+    ui.label("Enchanted item").on_hover_text(
+        "The chest must hold this item. About 1 in 8 portals has other loot in the game than calculated, \
+         mostly portals buried in caves.",
+    );
+    let width = ui.available_width().min(280.0);
+    let list = |id: &str, text: String| {
+        egui::ComboBox::from_id_salt(id)
+            .selected_text(text)
+            .width(width)
+            .height(320.0)
+    };
+    let enchant = enchantment_name(wish.enchant).map_or("No enchantment asked for".to_owned(), game_name);
+    list("rp_enchantment", enchant).show_ui(ui, |ui| {
+        if ui
+            .selectable_label(wish.enchant == 0, "No enchantment asked for")
+            .clicked()
+        {
+            *wish = RpEnchant::default();
+        }
+        for (number, name, _) in portal_enchantments(wish.item) {
+            if ui.selectable_label(wish.enchant == number, game_name(name)).clicked() {
+                wish.enchant = number;
+                wish.level = 1;
+            }
+        }
+    });
+    if wish.enchant == 0 {
+        return;
+    }
+    // Only items that can have it.
+    let fits = |item: i32| portal_enchantments(item).iter().any(|e| e.0 == wish.enchant);
+    let items: Vec<i32> = (1..=GOLDEN_ITEMS.len() as i32).filter(|&item| fits(item)).collect();
+    let item = golden_item(wish.item).map_or("On any item".to_owned(), game_name);
+    list("rp_item", item).show_ui(ui, |ui| {
+        ui.selectable_value(&mut wish.item, 0, "On any item");
+        for number in items {
+            let name = golden_item(number).map(game_name).unwrap_or_default();
+            ui.selectable_value(&mut wish.item, number, name);
+        }
+    });
+    let highest = portal_enchantments(0)
+        .iter()
+        .find(|e| e.0 == wish.enchant)
+        .map_or(1, |e| e.2);
+    wish.level = wish.level.clamp(1, highest);
+    if highest > 1 {
+        number(ui, "Lowest level", &mut wish.level, 1..=highest);
+    }
 }
 
 /// A sliding on/off switch.
@@ -904,15 +967,23 @@ impl Tab {
                 number(ui, "Max distance (chunks)", &mut f.rp_range, dist.clone());
                 ui.checkbox(&mut f.lava_portal, "Portal with lava");
                 let l = &mut f.rp_loot;
-                loot(
-                    ui,
-                    &mut [
-                        ("iron", &mut l.iron, 16),
-                        ("gold", &mut l.gold, 64),
-                        ("obsidian", &mut l.obby, 16),
-                        ("looting level", &mut l.looting, 3),
-                    ],
-                );
+                let enchantments = v.version >= 21;
+                if enchantments && l.looting > 0 {
+                    l.enchant = l.wish().unwrap_or_default();
+                    l.looting = 0;
+                }
+                let mut items = vec![
+                    ("iron", &mut l.iron, 16),
+                    ("gold", &mut l.gold, 64),
+                    ("obsidian", &mut l.obby, 16),
+                ];
+                if !enchantments {
+                    items.push(("looting level", &mut l.looting, 3));
+                }
+                loot(ui, &mut items);
+                if enchantments {
+                    portal_enchantment(ui, &mut l.enchant);
+                }
                 let mut light = l.light != 0;
                 ui.checkbox(&mut light, "Fire source (fire charge, flint and steel, or flint)");
                 l.light = light as i32;

@@ -175,6 +175,12 @@ fn summary(title: &str, f: &Filter) -> String {
         }
         "Ruined portal" => {
             let l = &f.rp_loot;
+            let e = l.enchant;
+            let enchanted = goats::loot::enchantment_name(e.enchant).map(|name| {
+                let item = goats::loot::golden_item(e.item).map_or("any item".to_owned(), game_name);
+                format!("{} {}+ on {}", game_name(name), e.level, item.to_lowercase())
+            });
+            let enchanted = enchanted.unwrap_or_default();
             vec![
                 within(f.rp_range),
                 when(f.lava_portal, "with lava"),
@@ -185,6 +191,7 @@ fn summary(title: &str, f: &Filter) -> String {
                     ("looting", l.looting),
                 ]),
                 when(l.light != 0, "fire source"),
+                enchanted,
             ]
         }
         "Village" => vec![within(f.village_range), quadrants(f.village_quadrants)],

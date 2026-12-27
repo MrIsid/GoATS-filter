@@ -110,15 +110,14 @@ pub fn portal_loot_1_21(
 
     let mut iron = has("iron_nugget") / 9;
     let gold = (has("gold_nugget") + 9 * has("gold_ingot") + 81 * has("gold_block")) / 9;
-    let looting = chest[0]
-        .items
-        .iter()
-        .filter(|stack| stack.item == "golden_sword")
-        .filter_map(|stack| stack.enchant)
-        .filter(|&(enchant, _)| enchant == "looting")
-        .map(|(_, level)| level)
-        .max()
-        .unwrap_or(0);
+    let enchanted = required.wish().is_none_or(|wish| {
+        let mut stacks = chest[0].items.iter();
+        stacks.any(|stack| {
+            stack
+                .enchant
+                .is_some_and(|(enchant, level)| wish.accepts(stack.item, enchant, level))
+        })
+    });
 
     if required.light != 0 && has("flint_and_steel") + has("fire_charge") == 0 {
         // Without a lighter, one iron ingot plus flint can make one.
@@ -128,7 +127,7 @@ pub fn portal_loot_1_21(
         iron -= 1;
     }
 
-    iron >= required.iron && gold >= required.gold && has("obsidian") >= required.obby && looting >= required.looting
+    iron >= required.iron && gold >= required.gold && has("obsidian") >= required.obby && enchanted
 }
 
 /// Before 1.21: rolls the portal chest and compares it with the loot requirements.
