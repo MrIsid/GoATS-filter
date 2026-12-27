@@ -625,8 +625,10 @@ impl MapView {
             .iter()
             .filter(|(job, _)| matches!(job, Job::Structures { nether, .. } if *nether == self.nether));
         let strongholds = self.strongholds.iter().filter(|_| !self.nether);
-        let markers = areas
-            .flat_map(|(_, markers)| markers.iter().copied())
+        // Lava pools and ravines are only known from the filters.
+        let found = self.found[usize::from(self.nether)].iter().copied();
+        let markers = found
+            .chain(areas.flat_map(|(_, markers)| markers.iter().copied()))
             .chain(strongholds.map(|&pos| Marker {
                 kind: Kind::Stronghold,
                 pos,
@@ -743,10 +745,13 @@ impl MapView {
         let dt = ctx.input(|input| input.stable_dt).min(0.05);
         if let Some((center, zoom)) = self.flight {
             let step = 1.0 - (-14.0 * dt).exp();
+            let before = self.center;
             self.center += (center - self.center) * step;
             self.blocks_per_point *= (zoom / self.blocks_per_point).powf(step);
             let near = (center - self.center).length() < 0.5 * zoom && (zoom / self.blocks_per_point).ln().abs() < 0.01;
-            if near {
+            // Far from the origin the last steps are too small to change the position.
+            let stuck = self.center == before && (zoom / self.blocks_per_point).ln().abs() < 0.01;
+            if near || stuck {
                 (self.center, self.blocks_per_point) = (center, zoom);
                 self.flight = None;
             }

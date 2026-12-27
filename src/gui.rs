@@ -1604,12 +1604,14 @@ impl App {
             Action::GoToBlock(x, z) => {
                 if let Some(map) = &mut self.tabs[self.active].map {
                     map.fly_to(x as f32, z as f32);
+                    self.tabs[self.active].map_open = true;
                     self.tabs[self.active].opened = true;
                 }
             }
             Action::ShowStructure(kind, pos) => {
                 if let Some(map) = &mut self.tabs[self.active].map {
                     map.show(kind, pos);
+                    self.tabs[self.active].map_open = true;
                     self.tabs[self.active].opened = true;
                 }
             }
