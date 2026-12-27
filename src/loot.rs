@@ -8,7 +8,7 @@ use std::fmt;
 
 /// What follows the choice of an entry.
 #[derive(Clone, Copy)]
-enum Then {
+pub(crate) enum Then {
     /// One item.
     Single,
     /// A stack of min..=max items.
@@ -20,11 +20,11 @@ enum Then {
 }
 
 /// A pool entry: weight, item ("" for nothing) and what follows.
-struct Entry(i32, &'static str, Then);
+pub(crate) struct Entry(pub(crate) i32, pub(crate) &'static str, pub(crate) Then);
 
 pub struct Pool {
-    rolls: (i32, i32),
-    entries: &'static [Entry],
+    pub(crate) rolls: (i32, i32),
+    pub(crate) entries: &'static [Entry],
 }
 
 /// Items of one kind in a chest.
