@@ -626,7 +626,10 @@ impl Tab {
             code,
             hashed: Cell::default(),
             text: RefCell::default(),
-            estimate: self.forecast.take().and_then(|forecast| forecast.result()),
+            estimate: self
+                .forecast
+                .take()
+                .and_then(|forecast| forecast.result_for(&filter, threads)),
         });
 
         let ctx = ctx.clone();

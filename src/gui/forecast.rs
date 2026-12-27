@@ -38,6 +38,16 @@ impl Forecast {
     }
 }
 
+impl Forecast {
+    /// The estimate, if it was made for this very search: with the filters hidden it is not kept up to date.
+    pub fn result_for(&self, filter: &Filter, threads: usize) -> Option<Estimate> {
+        let mut filter = filter.clone();
+        filter.seed_requirement = self.filter.seed_requirement;
+        self.result()
+            .filter(|_| self.filter == filter && self.threads == threads)
+    }
+}
+
 /// Whether the filter asks for anything at all.
 fn asks(f: &Filter) -> bool {
     f.bastion
