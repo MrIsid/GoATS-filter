@@ -1108,10 +1108,7 @@ impl MapView {
                                 .on_hover_text("Later releases changed these loot tables: pick 1.21.11 for them.");
                         }
                         if marker.kind == Kind::RuinedPortal {
-                            ui.weak("Likely contents (hover for why).").on_hover_text(
-                                "The game has a portal type per group of biomes. GoATS takes the type from the \
-                                 surface biome, which can be wrong for a portal buried in a cave.",
-                            );
+                            ui.weak("Likely contents: a portal buried in a cave can hold others.");
                         }
                     });
                 }
@@ -1153,7 +1150,28 @@ enum Chests {
 fn item_name(stack: &loot::Stack) -> String {
     let name = stack.item.replace('_', " ");
     match stack.enchant {
-        Some((enchant, level)) => format!("{name} ({} {level})", enchant.replace('_', " ")),
+        Some((enchant, level)) => {
+            let enchant = match enchant {
+                "vanishing_curse" => "curse of vanishing".to_owned(),
+                "binding_curse" => "curse of binding".to_owned(),
+                other => other.replace('_', " "),
+            };
+            // These have one level, which the game does not show.
+            let single = [
+                "curse",
+                "mending",
+                "silk touch",
+                "aqua affinity",
+                "infinity",
+                "channeling",
+                "multishot",
+            ];
+            if single.iter().any(|name| enchant.starts_with(name)) {
+                format!("{name} ({enchant})")
+            } else {
+                format!("{name} ({enchant} {level})")
+            }
+        }
         None => name,
     }
 }

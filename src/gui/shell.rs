@@ -485,7 +485,7 @@ impl Tab {
     pub(super) fn search_ui(&mut self, ui: &mut egui::Ui) -> Option<Action> {
         let mut action = None;
         let running = self.running();
-        let v = self.version;
+        let before = self.version;
         ui.add_enabled_ui(!running, |ui| {
             ui.horizontal(|ui| {
                 ui.label("Minecraft");
@@ -493,7 +493,7 @@ impl Tab {
                     self.version_ui(ui)
                 });
             });
-            if v == 21 {
+            if self.version == 21 {
                 ui.label(
                     RichText::new("Exact for 1.21 to 1.21.4. For later releases pick 1.21.11.")
                         .small()
@@ -522,6 +522,9 @@ impl Tab {
                 });
             }
         });
+        if self.version != before {
+            self.redraw_for_version(ui.ctx());
+        }
         ui.add_space(4.0);
         let clicked = if running {
             primary_button(ui, "Stop search", DANGER).on_hover_text("Shift+F5")
@@ -536,6 +539,19 @@ impl Tab {
             ui.colored_label(DANGER, &self.message);
         }
         action
+    }
+
+    /// A map of the user's own seed follows the version; one of a found seed stays with its search.
+    fn redraw_for_version(&mut self, ctx: &egui::Context) {
+        let Some(map) = self.map.as_ref().filter(|map| !self.has_found(map.seed)) else {
+            return;
+        };
+        let (state, open) = (map.state(), self.map_open);
+        self.inspect(ctx, state.seed, None);
+        if let Some(map) = &mut self.map {
+            map.restore(&state);
+        }
+        (self.map_open, self.opened) = (open, false);
     }
 
     fn version_ui(&mut self, ui: &mut egui::Ui) {
@@ -907,23 +923,23 @@ pub enum CardAction {
 }
 
 /// A kept seed: a click shows it on the map, the rest is in its menu. The note is beside the seed,
-/// or under it when narrow.
-pub fn collection_card(ui: &mut egui::Ui, entry: &mut Entry, height: f32, narrow: bool) -> Option<CardAction> {
+/// or under it when "stacked".
+pub fn collection_card(ui: &mut egui::Ui, entry: &mut Entry, height: f32, stacked: bool) -> Option<CardAction> {
     let mut action = None;
     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::click());
     let fill = if response.hovered() { CONTROL } else { BAR };
     let painter = ui.painter();
     painter.rect_filled(rect, 6.0, fill);
-    let top = Rect::from_min_size(rect.min, egui::vec2(rect.width(), if narrow { 56.0 } else { height }));
+    let top = Rect::from_min_size(rect.min, egui::vec2(rect.width(), if stacked { 56.0 } else { height }));
     let more = Rect::from_min_max(egui::pos2(top.right() - 48.0, top.top()), top.max).shrink(4.0);
-    let note = if narrow {
+    let note = if stacked {
         Rect::from_min_max(egui::pos2(rect.left(), top.bottom()), rect.max).shrink2(egui::vec2(10.0, 6.0))
     } else {
         let left = rect.left() + (rect.width() * 0.55).max(230.0);
         Rect::from_min_max(egui::pos2(left, top.top()), egui::pos2(more.left(), top.bottom()))
             .shrink2(egui::vec2(6.0, 12.0))
     };
-    let end = if narrow { more.left() } else { note.left() - 8.0 };
+    let end = if stacked { more.left() } else { note.left() - 8.0 };
     let clipped = painter.with_clip_rect(rect.with_max_x(end).intersect(ui.clip_rect()));
     let mono = egui::TextStyle::Monospace.resolve(ui.style());
     let small = egui::TextStyle::Small.resolve(ui.style());
@@ -940,7 +956,7 @@ pub fn collection_card(ui: &mut egui::Ui, entry: &mut Entry, height: f32, narrow
         note.size(),
         egui::TextEdit::singleline(&mut entry.note)
             .hint_text("Add a note")
-            .margin(egui::vec2(8.0, if narrow { 10.0 } else { 4.0 })),
+            .margin(egui::vec2(8.0, if stacked { 10.0 } else { 4.0 })),
     );
     let mut corner = ui.new_child(
         egui::UiBuilder::new()
@@ -1100,7 +1116,12 @@ impl App {
                         0.0,
                         ACCENT.gamma_multiply(how),
                     );
-                    painter.vline(rect.right(), rect.y_range(), Stroke::new(1.0_f32, LINE));
+                    painter.vline(rect.right() - 0.5, rect.y_range(), Stroke::new(1.0_f32, LINE));
+                    let last = egui::Id::new("tab_in_view");
+                    if active && ui.data(|data| data.get_temp::<u64>(last)) != Some(tab.id) {
+                        ui.data_mut(|data| data.insert_temp(last, tab.id));
+                        response.scroll_to_me(None);
+                    }
                     let at = rect.left_center() + egui::vec2(16.0, -text.size().y / 2.0);
                     painter.galley(at, text, color);
 
@@ -1412,15 +1433,20 @@ impl App {
                         .map(|(keys, _, text)| (ctx.format_shortcut(keys), *text))
                         .collect();
                     rows.push(("Up / Down".into(), "Previous or next found seed"));
-                    egui::Grid::new("shortcuts")
-                        .num_columns(2)
-                        .spacing([24.0, 6.0])
+                    let height = ctx.screen_rect().height() - 150.0;
+                    egui::ScrollArea::vertical()
+                        .max_height(height.max(80.0))
                         .show(ui, |ui| {
-                            for (keys, text) in rows {
-                                ui.label(RichText::new(keys).monospace().color(BRIGHT));
-                                ui.label(text);
-                                ui.end_row();
-                            }
+                            egui::Grid::new("shortcuts")
+                                .num_columns(2)
+                                .spacing([24.0, 6.0])
+                                .show(ui, |ui| {
+                                    for (keys, text) in rows {
+                                        ui.label(RichText::new(keys).monospace().color(BRIGHT));
+                                        ui.label(text);
+                                        ui.end_row();
+                                    }
+                                });
                         });
                 }
                 Help::About => {

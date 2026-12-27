@@ -1822,14 +1822,16 @@ impl App {
             ui.separator();
             let mut remove = None;
             let rows = collection.seeds.len();
-            let row_height = if narrow { 112.0 } else { 52.0 };
+            // The window can be narrower than the program's, so its own width decides.
+            let stacked = ui.available_width() < 420.0;
+            let row_height = if stacked { 112.0 } else { 52.0 };
             ui.spacing_mut().item_spacing.y = 6.0;
             egui::ScrollArea::vertical()
                 .auto_shrink(false)
                 .show_rows(ui, row_height, rows, |ui, rows| {
                     for index in rows {
                         let entry = &mut collection.seeds[index];
-                        let then = shell::collection_card(ui, entry, row_height, narrow);
+                        let then = shell::collection_card(ui, entry, row_height, stacked);
                         match then {
                             Some(shell::CardAction::Map) => {
                                 action = Some(CollectionAction::Map(entry.seed, entry.version));
