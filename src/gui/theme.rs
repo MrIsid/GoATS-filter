@@ -44,7 +44,7 @@ pub static THEMES: [Theme; 7] = [
         text: hex(0xC8C8CE),
         bright: hex(0xECECF0),
         accent: hex(0x4EBE80),
-        danger: hex(0xE05C5C),
+        danger: hex(0xE86A6A),
         on_accent: hex(0x0C140F),
     },
     Theme {
