@@ -3,8 +3,8 @@
 //! structure, chest position, loot table, LootTableSeed and contents.
 
 use goats::cubiomes::{mc, Generator, Pos};
-use goats::filter::{DtLootRequirements, SeedInfo, ShipLootRequirements};
-use goats::filters::{desert_temple, shipwreck};
+use goats::filter::{DtLootRequirements, RpEnchant, RpLootRequirements, SeedInfo, ShipLootRequirements};
+use goats::filters::{desert_temple, ruined_portal, shipwreck};
 use goats::loot;
 use std::collections::BTreeMap;
 
@@ -251,4 +251,59 @@ fn loot_filters_follow_the_game() {
         }
     }
     assert!(ships >= 45 && pyramids >= 15, "{ships} ships, {pyramids} pyramids");
+}
+
+/// The portal filter finds the enchanted items the game put into a chest, and not at a higher level.
+/// Portals whose chest is not predicted (see above) are left out.
+#[test]
+fn portal_enchantment_filter_follows_the_game() {
+    let mut checked = 0;
+    for line in include_str!("reference/chests.tsv").lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        if f[2] != "ruined_portal" || f[8] != "ruined_portal" {
+            continue;
+        }
+        let mc_version = version(f[0]);
+        let seed: i64 = f[1].parse().unwrap();
+        let start = Pos {
+            x: f[3].parse().unwrap(),
+            z: f[4].parse().unwrap(),
+        };
+        let mut overworld = Generator::new(mc_version);
+        overworld.apply_overworld(seed);
+        let predicted = loot::ruined_portal_chest(seed, start, mc_version, &overworld);
+        if predicted.is_none_or(|chest| chest.loot_table_seed != f[9].parse::<i64>().unwrap()) {
+            continue;
+        }
+        // "golden_axe[smite 3]=1"
+        let real: Vec<(&str, &str, i32)> = f[10]
+            .split(',')
+            .filter_map(|item| {
+                let (name, rest) = item.split_once('[')?;
+                let (enchant, level) = rest.split_once(']')?.0.split_once(' ')?;
+                Some((name, enchant, level.parse().ok()?))
+            })
+            .collect();
+        for item in 1..=loot::GOLDEN_ITEMS.len() as i32 {
+            for (enchant, name, highest) in loot::portal_enchantments(item) {
+                for level in 1..=highest {
+                    let expected = real
+                        .iter()
+                        .any(|r| Some(r.0) == loot::golden_item(item) && r.1 == name && r.2 >= level);
+                    let info = SeedInfo {
+                        ruined_portal: Some(start),
+                        ..Default::default()
+                    };
+                    let required = RpLootRequirements {
+                        enchant: RpEnchant { item, enchant, level },
+                        ..Default::default()
+                    };
+                    let accepted = ruined_portal::portal_loot_1_21(seed, &info, &required, mc_version, &overworld);
+                    assert_eq!(accepted, expected, "{line}: item {item}, {name} {level}");
+                    checked += usize::from(expected);
+                }
+            }
+        }
+    }
+    assert!(checked >= 50, "only {checked} enchantments checked");
 }

@@ -283,6 +283,7 @@ pub fn portal(required: &RpLootRequirements, mc_version: i32) -> Option<f64> {
 mod tests {
     use super::*;
     use crate::cubiomes::{mc, Pos};
+    use crate::filter::RpEnchant;
     use crate::filter::SeedInfo;
     use crate::filters::desert_temple;
     use crate::rng::{JavaRng, Xoroshiro};
@@ -407,6 +408,7 @@ mod tests {
                 light,
                 obby,
                 looting,
+                ..Default::default()
             };
             check(&format!("{wanted:?}"), portal(&wanted, version).unwrap(), |seed| {
                 let chest = loot::roll(loot::table("ruined_portal", version).unwrap(), seed, version);
@@ -428,6 +430,25 @@ mod tests {
                     && nuggets / 9 >= gold
                     && has(&chest, "obsidian") >= obby
                     && levels.max().unwrap_or(0) >= looting
+            });
+        }
+    }
+
+    #[test]
+    fn enchanted_portal_items_match_rolled_chests() {
+        let version = mc::MC_1_21_11;
+        // Unbreaking on anything, Fortune 2 on a pickaxe, Mending on boots.
+        for (item, enchant, level) in [(0, 19, 1), (3, 20, 2), (9, 40, 1)] {
+            let wish = RpEnchant { item, enchant, level };
+            let wanted = RpLootRequirements {
+                enchant: wish,
+                ..Default::default()
+            };
+            check(&format!("{wish:?}"), portal(&wanted, version).unwrap(), |seed| {
+                let chest = loot::roll(loot::table("ruined_portal", version).unwrap(), seed, version);
+                chest
+                    .iter()
+                    .any(|s| s.enchant.is_some_and(|e| wish.accepts(s.item, e.0, e.1)))
             });
         }
     }
@@ -472,6 +493,7 @@ mod tests {
             light: 1,
             obby: 6,
             looting: 1,
+            ..Default::default()
         };
         // More than eight picks can give.
         assert_eq!(portal(&wanted, mc::MC_1_21), Some(0.0));

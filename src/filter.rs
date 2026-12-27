@@ -437,6 +437,11 @@ impl Filter {
             level: int!(),
         };
         if f.ruined_portal && f.mc_version >= mc::MC_1_21 && enchant.enchant != 0 {
+            if loot::enchantment_name(enchant.enchant).is_none()
+                || enchant.item != 0 && loot::golden_item(enchant.item).is_none()
+            {
+                return Err("unknown enchanted item for the ruined portal".into());
+            }
             f.rp_loot.enchant = enchant;
             f.check_rp_loot = true;
         }
@@ -633,6 +638,8 @@ mod tests {
             "16 -1 0 1 8 15 15 1 8 1 15 1 0 1300 1 1 8 31 15 1 9 1 2 3 1 4 0 1 9 2 \
              1 2 3 1 4 1 2 3 4 5 6 15 1 40 1 1 3 1023 1 9 5 1 2 3 4 0 0 0 15 1 9 15 1 9 15 \
              1 9 3 3 3 3 0 1 15 1 5",
+            // A portal with a golden pickaxe that has Fortune 3.
+            "22 10 0 0 0 0 0 1 9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 20 3",
         ];
         for code in codes {
             let version = code.split(' ').next().unwrap().parse().unwrap();
@@ -642,6 +649,17 @@ mod tests {
             assert_eq!(Filter::parse(&written).unwrap(), filter, "{written}");
             assert_eq!(written.split(' ').count(), code.split_whitespace().count());
         }
+    }
+
+    #[test]
+    fn portal_enchantments_are_read() {
+        let filter = Filter::parse("22 10 0 0 0 0 0 1 9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 20 3").unwrap();
+        let wish = filter.rp_loot.wish().unwrap();
+        assert!(filter.check_rp_loot);
+        assert!(wish.accepts("golden_pickaxe", "fortune", 3));
+        assert!(!wish.accepts("golden_pickaxe", "fortune", 2));
+        assert!(!wish.accepts("golden_shovel", "fortune", 3));
+        assert!(Filter::parse("22 10 0 0 0 0 0 1 9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 10 20 3").is_err());
     }
 
     #[test]
