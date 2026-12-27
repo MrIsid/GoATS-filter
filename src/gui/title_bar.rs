@@ -7,6 +7,7 @@ use egui::{CursorIcon, Rect, ResizeDirection, Sense, Stroke, ViewportCommand};
 const MAC: bool = cfg!(target_os = "macos");
 /// Room for the buttons of macOS at the left end of the bar.
 const LIGHTS: f32 = 70.0;
+pub const HEIGHT: f32 = 34.0;
 const BUTTON: f32 = 46.0;
 /// How far from the edge of the window the pointer can take hold of it.
 const EDGE: f32 = 5.0;

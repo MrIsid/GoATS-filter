@@ -1452,7 +1452,7 @@ impl App {
 
         let mut picked = None;
         let id = egui::Id::new("palette");
-        let area = egui::Modal::default_area(id).anchor(Align2::CENTER_TOP, egui::vec2(0.0, 2.0));
+        let area = egui::Modal::default_area(id).anchor(Align2::CENTER_TOP, egui::vec2(0.0, title_bar::HEIGHT + 4.0));
         let frame = egui::Frame::popup(&ctx.style()).inner_margin(8);
         let window = egui::Modal::new(id).area(area).frame(frame).show(ctx, |ui| {
             ui.set_width(sizes::dialog_width(ctx, 480.0));
