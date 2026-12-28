@@ -1,6 +1,6 @@
 use super::scan_quadrants;
 use crate::cubiomes::{is_oceanic, mc, structure, Generator, Pos};
-use crate::filter::{SeedInfo, ShipLootRequirements};
+use crate::filter::{Filter, SeedInfo, ShipLootRequirements};
 use crate::loot;
 use crate::rng::{carver_rng, legacy_feature_rng, pick_weighted, xoroshiro_feature_rng, JavaRng};
 
@@ -150,19 +150,46 @@ const NUGGET_POOL: [[i32; 3]; 3] = [
     [20, 1, 10], // lapis
 ];
 
-/// 1.21: keeps the ocean shipwrecks whose chests meet the loot requirements.
-pub fn shipwreck_loot_1_21(
-    seed: i64,
-    info: &mut SeedInfo,
-    required: &ShipLootRequirements,
-    mc_version: i32,
-    overworld: &Generator,
-) -> bool {
+/// The allowed ship types that have the chests the required loot comes from.
+pub fn useful_types(f: &Filter) -> i32 {
+    let (mut types, required) = (f.ship_types, &f.ship_loot);
+    if !f.check_ship_loot {
+        return types;
+    }
+    if required
+        .iron
+        .max(required.gold)
+        .max(required.emerald)
+        .max(required.diamond)
+        > 0
+    {
+        types &= !(1 << 2); // no treasure chest in a front half
+    }
+    if required.carrot.max(required.wheat).max(required.tnt) > 0 {
+        types &= !(1 << 1); // no supply chest in a back half
+    }
+    types
+}
+
+/// 1.21: keeps the shipwrecks whose chests meet the loot requirements if they stand in an ocean.
+/// The biome is not looked at: `shipwreck_biome` drops the beached ones.
+pub fn shipwreck_loot_1_21(seed: i64, info: &mut SeedInfo, required: &ShipLootRequirements, mc_version: i32) -> bool {
+    let supplies = required.carrot.max(required.wheat).max(required.tnt) > 0;
+    let treasure = required
+        .iron
+        .max(required.gold)
+        .max(required.emerald)
+        .max(required.diamond)
+        > 0;
+    let wanted = |table: &str| match table {
+        "shipwreck_supply" => supplies,
+        "shipwreck_treasure" => treasure,
+        _ => false,
+    };
     info.shipwrecks.retain(|&pos| {
-        let chests = loot::shipwreck_chests(seed, pos, mc_version, overworld);
+        let chests = loot::ocean_shipwreck_chests(seed, pos, mc_version, wanted);
         let has = |item| loot::count(&chests, item);
-        !chests.is_empty()
-            && has("iron_ingot") + has("iron_nugget") / 9 >= required.iron
+        has("iron_ingot") + has("iron_nugget") / 9 >= required.iron
             && has("gold_ingot") + has("gold_nugget") / 9 >= required.gold
             && has("emerald") >= required.emerald
             && has("diamond") >= required.diamond

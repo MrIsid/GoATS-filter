@@ -5,12 +5,16 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use crate::filter::{Filter, SeedInfo};
-use crate::logic::{biome_filter, structure_filter, BiomeResult, Generators};
+use crate::logic::{
+    end_tower_filter, loot_filter, overworld_filter, structure_filter, structure_seed_filter, Generators,
+};
 use crate::rng::MASK48;
 use crate::seedinfo::write_seed_info;
 
 /// How many world seeds to try on one structure seed before giving up on it.
 pub(crate) const BIOME_FAIL_LIMIT: u32 = 100;
+/// World seeds that share a structure seed.
+pub(crate) const WORLD_SEEDS: u32 = 65536;
 
 /// xoshiro256** seeded through splitmix64; one independent stream per thread.
 pub(crate) struct SeedSource([u64; 4]);
@@ -135,6 +139,9 @@ fn worker<F: FnMut(i64, &SeedInfo) -> std::io::Result<()>>(
     let mut gens = Generators::new(filter.mc_version);
     let mut info = SeedInfo::default();
     let mut structure_seed = None;
+    // World seeds tried of this structure seed, and those whose loot was right but not their biomes.
+    let mut first_upper16 = 0;
+    let mut tries = 0;
     let mut biome_fails = 0;
     let (mut checked, mut exhausted) = (0u64, 0u64);
     let mut reported = 0u64;
@@ -148,63 +155,66 @@ fn worker<F: FnMut(i64, &SeedInfo) -> std::io::Result<()>>(
                 .structure_seeds
                 .fetch_add(std::mem::take(&mut structure_seeds), Ordering::Relaxed);
         }
-        let random = source.next();
         checked += 1;
 
         let lower48 = match structure_seed {
             Some(lower48) => lower48,
             None => {
+                let random = source.next();
                 let lower48 = (random & MASK48) as i64;
+                first_upper16 = (random >> 48) as u32;
                 info = SeedInfo::default();
                 structure_seeds += 1;
-                if !structure_filter(lower48, &mut info, filter) {
-                    exhausted += 65536;
+                if !structure_filter(lower48, &mut info, filter)
+                    || !structure_seed_filter(lower48, &mut info, filter, &mut gens)
+                {
+                    exhausted += WORLD_SEEDS as u64;
                     continue;
                 }
                 structure_seed = Some(lower48);
+                tries = 0;
                 biome_fails = 0;
                 lower48
             }
         };
 
-        // Keep the structure seed and try a new upper 16 bits.
-        let seed = lower48 | ((random >> 48) << 48) as i64;
+        // Keep the structure seed and go through its upper 16 bits: at random, many would come twice.
+        let upper16 = (first_upper16 + tries) % WORLD_SEEDS;
+        let seed = lower48 | i64::from(upper16) << 48;
 
         // The biome checks narrow down the lists, so they work on a copy.
         let mut seed_result = info;
+        tries += 1;
+        exhausted += 1;
 
-        match biome_filter(seed, &mut seed_result, filter, &mut gens) {
-            BiomeResult::Pass => {
-                let mut out = output.lock().unwrap();
-                if out.found >= filter.seed_requirement {
-                    checked -= 1;
-                    break;
-                }
-                // Nobody is reading the results any more (closed pipe, full disk): stop searching.
-                if (out.on_found)(seed, &seed_result).is_err() {
-                    done.store(true, Ordering::Relaxed);
-                    break;
-                }
-                out.found += 1;
-                if out.found >= filter.seed_requirement {
-                    done.store(true, Ordering::Relaxed);
-                }
-                drop(out);
-                exhausted += 1;
-                structure_seed = None;
+        // Loot is cheap to check, so after a miss the next world seed is the better choice. Biomes are
+        // not, and the wanted ones may be impossible with these structures.
+        let mut passes = loot_filter(seed, &mut seed_result, filter);
+        if passes && !(end_tower_filter(seed, filter) && overworld_filter(seed, &mut seed_result, filter, &mut gens)) {
+            passes = false;
+            biome_fails += 1;
+        }
+
+        if passes {
+            let mut out = output.lock().unwrap();
+            if out.found >= filter.seed_requirement {
+                checked -= 1;
+                break;
             }
-            BiomeResult::Fail => {
-                exhausted += 1;
-                biome_fails += 1;
-                if biome_fails > BIOME_FAIL_LIMIT {
-                    exhausted += 65536 - biome_fails as u64;
-                    structure_seed = None;
-                }
+            // Nobody is reading the results any more (closed pipe, full disk): stop searching.
+            if (out.on_found)(seed, &seed_result).is_err() {
+                done.store(true, Ordering::Relaxed);
+                break;
             }
-            BiomeResult::FailStructureSeed => {
-                exhausted += 65536 - biome_fails as u64;
-                structure_seed = None;
+            out.found += 1;
+            if out.found >= filter.seed_requirement {
+                done.store(true, Ordering::Relaxed);
             }
+            drop(out);
+            structure_seed = None;
+        } else if biome_fails > BIOME_FAIL_LIMIT || tries >= WORLD_SEEDS {
+            exhausted += (WORLD_SEEDS - tries) as u64;
+            structure_seed = None;
         }
     }
 

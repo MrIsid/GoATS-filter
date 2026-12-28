@@ -224,7 +224,7 @@ fn loot_filters_follow_the_game() {
             let accepts = |required: &ShipLootRequirements| {
                 let mut info = SeedInfo::default();
                 info.shipwrecks.push(pos);
-                shipwreck::shipwreck_loot_1_21(seed, &mut info, required, mc_version, &overworld)
+                shipwreck::shipwreck_loot_1_21(seed, &mut info, required, mc_version)
             };
             assert!(accepts(&exact), "{label} {seed} ship at {x} {z}: {exact:?}");
             for more in [

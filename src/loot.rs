@@ -543,10 +543,16 @@ const SHIP_CHESTS: [&[ShipChest]; 10] = [
 /// The chests of the shipwreck starting at a position.
 /// Nothing for a ship on a beach: the game builds those from other templates.
 pub fn shipwreck_chests(seed: i64, start: Pos, mc_version: i32, overworld: &Generator) -> Vec<Chest> {
-    const SALT: i64 = 40017;
     if !cubiomes::is_oceanic(overworld.biome_at(4, (start.x >> 2) + 2, 319 >> 2, (start.z >> 2) + 2)) {
         return Vec::new();
     }
+    ocean_shipwreck_chests(seed, start, mc_version, |_| true)
+}
+
+/// The same for a ship known to be in an ocean, which needs no biomes. Only the chests whose loot
+/// table is wanted.
+pub fn ocean_shipwreck_chests(seed: i64, start: Pos, mc_version: i32, wanted: impl Fn(&str) -> bool) -> Vec<Chest> {
+    const SALT: i64 = 40017;
     let (rotation, kind) = ship_layout(seed, start);
     let placed: Vec<_> = SHIP_CHESTS[kind]
         .iter()
@@ -562,6 +568,7 @@ pub fn shipwreck_chests(seed: i64, start: Pos, mc_version: i32, overworld: &Gene
 
     placed
         .iter()
+        .filter(|((_, table), _)| wanted(table))
         .map(|&((name, table), pos)| {
             let same_chunk = |other: &Pos| (other.x >> 4, other.z >> 4) == (pos.x >> 4, pos.z >> 4);
             // In a chunk the game first gives every chest a seed, then a second one in template order.
