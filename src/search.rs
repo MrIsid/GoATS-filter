@@ -4,7 +4,9 @@ use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 
+use crate::cubiomes::mc;
 use crate::filter::{Filter, SeedInfo};
+use crate::filters::buried_treasure::worlds_without_loot;
 use crate::logic::{loot_filter, overworld_filter, structure_filter, structure_seed_filter, Generators};
 use crate::rng::MASK48;
 use crate::seedinfo::write_seed_info;
@@ -137,6 +139,7 @@ fn worker<F: FnMut(i64, &SeedInfo) -> std::io::Result<()>>(
     let mut gens = Generators::new(filter.mc_version);
     let mut info = SeedInfo::default();
     let mut structure_seed = None;
+    let skip_chests = filter.mc_version >= mc::MC_1_18 && filter.buried_treasure && filter.check_bt_loot;
     // World seeds tried of this structure seed, and those whose loot was right but not their biomes.
     let mut first_upper16 = 0;
     let mut tries = 0;
@@ -175,6 +178,20 @@ fn worker<F: FnMut(i64, &SeedInfo) -> std::io::Result<()>>(
                 lower48
             }
         };
+
+        if skip_chests {
+            // Most chests lack a rare loot, and telling so is all that most world seeds need.
+            let most = (WORLD_SEEDS - tries).min(PROGRESS_BATCH as u32);
+            let skipped = worlds_without_loot(lower48, &info, filter, first_upper16 + tries, most);
+            tries += skipped;
+            checked += skipped as u64;
+            exhausted += skipped as u64;
+            if tries == WORLD_SEEDS {
+                checked -= 1;
+                structure_seed = None;
+                continue;
+            }
+        }
 
         // Keep the structure seed and go through its upper 16 bits: at random, many would come twice.
         let upper16 = (first_upper16 + tries) % WORLD_SEEDS;
