@@ -8,6 +8,7 @@ use crate::cubiomes::mc;
 use crate::filter::{Filter, SeedInfo};
 use crate::filters::buried_treasure::worlds_without_loot;
 use crate::logic::{loot_filter, overworld_filter, structure_filter, structure_seed_filter, Generators};
+use crate::odds;
 use crate::rng::MASK48;
 use crate::seedinfo::write_seed_info;
 
@@ -139,7 +140,11 @@ fn worker<F: FnMut(i64, &SeedInfo) -> std::io::Result<()>>(
     let mut gens = Generators::new(filter.mc_version);
     let mut info = SeedInfo::default();
     let mut structure_seed = None;
-    let skip_chests = filter.mc_version >= mc::MC_1_18 && filter.buried_treasure && filter.check_bt_loot;
+    // Looking ahead takes several world seeds at a time: a waste if one of them is likely to pass.
+    let skip_chests = filter.mc_version >= mc::MC_1_18
+        && filter.buried_treasure
+        && filter.check_bt_loot
+        && odds::treasure(&filter.bt_loot) < 1.0 / 64.0;
     // World seeds tried of this structure seed, and those whose loot was right but not their biomes.
     let mut first_upper16 = 0;
     let mut tries = 0;
