@@ -5,9 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use crate::filter::{Filter, SeedInfo};
-use crate::logic::{
-    end_tower_filter, loot_filter, overworld_filter, structure_filter, structure_seed_filter, Generators,
-};
+use crate::logic::{loot_filter, overworld_filter, structure_filter, structure_seed_filter, Generators};
 use crate::rng::MASK48;
 use crate::seedinfo::write_seed_info;
 
@@ -190,7 +188,7 @@ fn worker<F: FnMut(i64, &SeedInfo) -> std::io::Result<()>>(
         // Loot is cheap to check, so after a miss the next world seed is the better choice. Biomes are
         // not, and the wanted ones may be impossible with these structures.
         let mut passes = loot_filter(seed, &mut seed_result, filter);
-        if passes && !(end_tower_filter(seed, filter) && overworld_filter(seed, &mut seed_result, filter, &mut gens)) {
+        if passes && !overworld_filter(seed, &mut seed_result, filter, &mut gens) {
             passes = false;
             biome_fails += 1;
         }

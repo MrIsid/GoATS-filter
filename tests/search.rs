@@ -110,3 +110,27 @@ fn shipwreck_loot_before_biomes_accepts_the_same_seeds() {
     }
     assert!(passed >= 100, "{passed}");
 }
+
+/// Which End towers a world has is known from its structure seed: no world seed may be spent on the wrong ones.
+#[test]
+fn wrong_end_towers_drop_the_whole_structure_seed() {
+    let filter = Filter {
+        mc_version: mc::MC_1_21_11,
+        end_towers: true,
+        zero_direction: 0b01,
+        zero_towers: 0b1,
+        ..Default::default()
+    };
+    let mut gens = Generators::new(filter.mc_version);
+    let mut kept = 0;
+    for lower48 in 0..200i64 {
+        let whole = structure_seed_filter(lower48, &mut SeedInfo::default(), &filter, &mut gens);
+        for upper16 in [0, 1, 0x7FFF, -1] {
+            let seed = lower48 | upper16 << 48;
+            let one = biome_filter(seed, &mut SeedInfo::default(), &filter, &mut gens) == BiomeResult::Pass;
+            assert_eq!(whole, one, "{seed}");
+        }
+        kept += i32::from(whole);
+    }
+    assert!(kept > 0 && kept < 200, "{kept}");
+}

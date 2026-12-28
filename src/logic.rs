@@ -129,6 +129,9 @@ pub fn biome_filter(seed: i64, info: &mut SeedInfo, f: &Filter, gens: &mut Gener
 /// Checks that depend only on the lower 48 bits but are too slow for `structure_filter`.
 /// `biome_filter` covers them too; a search runs them once per structure seed.
 pub fn structure_seed_filter(lower48: i64, info: &mut SeedInfo, f: &Filter, gens: &mut Generators) -> bool {
+    if !end_tower_filter(lower48, f) {
+        return false;
+    }
     if f.shipwreck {
         let types = shipwreck::useful_types(f);
         if types != 0b111 && !shipwreck::shipwreck_type(lower48, info, types) {
@@ -145,7 +148,7 @@ fn nether_filter(seed: i64, info: &mut SeedInfo, f: &Filter, gens: &mut Generato
     !f.fortress || f.mc_version < mc::MC_1_18 || fortress::fortress_biome(seed, info, &mut gens.nether)
 }
 
-pub fn end_tower_filter(seed: i64, f: &Filter) -> bool {
+fn end_tower_filter(seed: i64, f: &Filter) -> bool {
     !f.end_towers || zero_cycle_tower::zero_cycle_towers(seed, f.zero_direction, f.zero_towers)
 }
 
