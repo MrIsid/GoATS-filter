@@ -49,8 +49,10 @@ fn model(version: &str) -> (i32, bool) {
         "1.19.2" => (mc::MC_1_19_2, true),
         "1.19.3" | "1.19.4" => (mc::MC_1_19, true),
         "1.20.1" | "1.20.4" => (mc::MC_1_20, true),
-        // Not supported by Cubiomes yet; the tracked buried treasure loot still follows the 1.20 model.
-        "26.4.1" => (mc::MC_1_20, false),
+        "1.21.1" => (mc::MC_1_21_1, true),
+        "1.21.4" | "1.21.11" => (mc::MC_1_21, true),
+        // Newer than anything Cubiomes knows; checked against its newest version.
+        "26.4.1" => (mc::MC_1_21, true),
         other => panic!("no model for {other}"),
     }
 }
@@ -58,8 +60,10 @@ fn model(version: &str) -> (i32, bool) {
 #[test]
 fn covers_every_recorded_release() {
     let rows = rows();
-    assert_eq!(rows.len(), 56);
-    for version in ["1.18.2", "1.19.2", "1.19.3", "1.19.4", "1.20.1", "1.20.4", "26.4.1"] {
+    assert_eq!(rows.len(), 80);
+    for version in [
+        "1.18.2", "1.19.2", "1.19.3", "1.19.4", "1.20.1", "1.20.4", "1.21.1", "1.21.4", "1.21.11", "26.4.1",
+    ] {
         assert_eq!(rows.iter().filter(|r| r.version == version).count(), 8, "{version}");
     }
 }
@@ -94,7 +98,13 @@ fn chest_position_and_loot_match_the_game() {
 
 #[test]
 fn full_filter_accepts_the_recorded_seeds() {
-    for (version_number, release) in [(18, "1.18.2"), (19, "1.19.4"), (20, "1.20.4")] {
+    for (version_number, release) in [
+        (18, "1.18.2"),
+        (19, "1.19.4"),
+        (20, "1.20.4"),
+        (21, "1.21.11"),
+        (21, "26.4.1"),
+    ] {
         for row in rows().iter().filter(|r| r.version == release) {
             let l = row.loot;
             // Require exactly what the game generated, around the origin, in all four quadrants.

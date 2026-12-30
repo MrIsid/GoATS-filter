@@ -17,6 +17,12 @@ pub mod mc {
     /// 1.19.3 - 1.19.4
     pub const MC_1_19: i32 = 24;
     pub const MC_1_20: i32 = 25;
+    /// 1.21 - 1.21.1
+    pub const MC_1_21_1: i32 = 26;
+    /// 1.21.2 - 1.21.3
+    pub const MC_1_21_3: i32 = 27;
+    /// 1.21.4 and later
+    pub const MC_1_21: i32 = 28;
 }
 
 pub mod structure {
@@ -91,7 +97,7 @@ extern "C" {
     fn nextStronghold(sh: *mut StrongholdIter, g: *const RawGenerator) -> c_int;
     fn estimateSpawn(g: *const RawGenerator, rng: *mut u64) -> Pos;
     fn getSpawn(g: *const RawGenerator) -> Pos;
-    fn getSurfaceHeightEnd(mc: c_int, seed: u64, x: c_int, z: c_int) -> c_int;
+    fn getEndSurfaceHeight(mc: c_int, seed: u64, x: c_int, z: c_int) -> c_int;
     fn areSimilar(mc: c_int, id1: c_int, id2: c_int) -> c_int;
     fn isDeepOcean(id: c_int) -> c_int;
     fn isOceanic(id: c_int) -> c_int;
@@ -184,7 +190,7 @@ pub fn fortress_spawners(mc_version: i32, seed: i64, chunk_x: i32, chunk_z: i32)
 }
 
 pub fn surface_height_end(mc_version: i32, seed: i64, x: i32, z: i32) -> i32 {
-    unsafe { getSurfaceHeightEnd(mc_version, seed as u64, x, z) }
+    unsafe { getEndSurfaceHeight(mc_version, seed as u64, x, z) }
 }
 
 pub fn are_similar(mc_version: i32, id1: i32, id2: i32) -> bool {

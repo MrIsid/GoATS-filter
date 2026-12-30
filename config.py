@@ -8,7 +8,7 @@
 VERSION = 20
 # Minecraft version to run the filter on (1.VERSION)
 # Some filters have different behavior/don't work depending on version
-# Versions 1.7-1.20 are supported, although with varying levels of functionality
+# Versions 1.7-1.21 are supported, although with varying levels of functionality
 # 1.18+ uses Xoroshiro128++ for population seed and loot generation
 
 
@@ -274,7 +274,7 @@ import sys
 
 filter_code = ""
 
-if not 20 >= VERSION >= 7:
+if not 21 >= VERSION >= 7:
 	print("Invalid value for VERSION"); quit()
 if SEEDS_TO_FIND < -1:
 	print("Invalid value for SEEDS_TO_FIND"); quit()
