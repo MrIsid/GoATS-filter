@@ -1,0 +1,752 @@
+//! The map of a found seed: biomes drawn tile by tile around a movable view, with structure icons.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Condvar, Mutex};
+
+use eframe::egui;
+use goats::cubiomes::{self, mc, structure, Generator, Pos, Strongholds};
+use goats::filter::{Filter, SeedInfo};
+
+use super::icons;
+
+/// Cells along each side of a biome tile.
+const TILE: i32 = 128;
+/// Blocks along each side of an area whose structures are found in one go.
+const AREA: i32 = 1024;
+/// Blocks per biome cell that Cubiomes can generate, finest first.
+const SCALES: [i32; 4] = [4, 16, 64, 256];
+/// Blocks per screen point: fully zoomed in and fully zoomed out.
+const ZOOM: std::ops::RangeInclusive<f32> = 0.25..=256.0;
+/// Zoomed out further than this, structures are too many to find and to tell apart.
+const STRUCTURES_UP_TO: f32 = 12.0;
+const DENSE_UP_TO: f32 = 4.0;
+const MAX_TILES: usize = 500;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Kind {
+    Spawn,
+    Stronghold,
+    Village,
+    DesertPyramid,
+    JunglePyramid,
+    SwampHut,
+    Igloo,
+    OceanRuin,
+    Shipwreck,
+    Monument,
+    Mansion,
+    Outpost,
+    RuinedPortal,
+    AncientCity,
+    Treasure,
+    TrailRuins,
+    TrialChambers,
+    Fortress,
+    Bastion,
+    LavaPool,
+    MagmaRavine,
+}
+
+impl Kind {
+    pub const ALL: &'static [Kind] = &[
+        Kind::Spawn,
+        Kind::Stronghold,
+        Kind::Village,
+        Kind::DesertPyramid,
+        Kind::JunglePyramid,
+        Kind::SwampHut,
+        Kind::Igloo,
+        Kind::OceanRuin,
+        Kind::Shipwreck,
+        Kind::Monument,
+        Kind::Mansion,
+        Kind::Outpost,
+        Kind::RuinedPortal,
+        Kind::AncientCity,
+        Kind::Treasure,
+        Kind::TrailRuins,
+        Kind::TrialChambers,
+        Kind::Fortress,
+        Kind::Bastion,
+        Kind::LavaPool,
+        Kind::MagmaRavine,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Kind::Spawn => "Spawn",
+            Kind::Stronghold => "Stronghold",
+            Kind::Village => "Village",
+            Kind::DesertPyramid => "Desert temple",
+            Kind::JunglePyramid => "Jungle temple",
+            Kind::SwampHut => "Swamp hut",
+            Kind::Igloo => "Igloo",
+            Kind::OceanRuin => "Ocean ruin",
+            Kind::Shipwreck => "Shipwreck",
+            Kind::Monument => "Ocean monument",
+            Kind::Mansion => "Woodland mansion",
+            Kind::Outpost => "Pillager outpost",
+            Kind::RuinedPortal => "Ruined portal",
+            Kind::AncientCity => "Ancient city",
+            Kind::Treasure => "Buried treasure",
+            Kind::TrailRuins => "Trail ruins",
+            Kind::TrialChambers => "Trial chambers",
+            Kind::Fortress => "Fortress",
+            Kind::Bastion => "Bastion",
+            Kind::LavaPool => "Lava pool",
+            Kind::MagmaRavine => "Magma ravine",
+        }
+    }
+
+    /// The Cubiomes structure types drawn as this kind.
+    fn structures(self) -> &'static [i32] {
+        match self {
+            Kind::Village => &[structure::VILLAGE],
+            Kind::DesertPyramid => &[structure::DESERT_PYRAMID],
+            Kind::JunglePyramid => &[structure::JUNGLE_PYRAMID],
+            Kind::SwampHut => &[structure::SWAMP_HUT],
+            Kind::Igloo => &[structure::IGLOO],
+            Kind::OceanRuin => &[structure::OCEAN_RUIN],
+            Kind::Shipwreck => &[structure::SHIPWRECK],
+            Kind::Monument => &[structure::MONUMENT],
+            Kind::Mansion => &[structure::MANSION],
+            Kind::Outpost => &[structure::OUTPOST],
+            Kind::RuinedPortal => &[structure::RUINED_PORTAL, structure::RUINED_PORTAL_N],
+            Kind::AncientCity => &[structure::ANCIENT_CITY],
+            Kind::Treasure => &[structure::TREASURE],
+            Kind::TrailRuins => &[structure::TRAIL_RUINS],
+            Kind::TrialChambers => &[structure::TRIAL_CHAMBERS],
+            Kind::Fortress => &[structure::FORTRESS],
+            Kind::Bastion => &[structure::BASTION],
+            Kind::Spawn | Kind::Stronghold | Kind::LavaPool | Kind::MagmaRavine => &[],
+        }
+    }
+
+    fn of_structure(id: i32) -> Option<Kind> {
+        Kind::ALL.iter().copied().find(|kind| kind.structures().contains(&id))
+    }
+
+    /// Kinds with so many structures that they are drawn only close up.
+    fn dense(self) -> bool {
+        matches!(
+            self,
+            Kind::Treasure | Kind::Shipwreck | Kind::OceanRuin | Kind::RuinedPortal
+        )
+    }
+
+    /// Whether the map of this version and dimension can show the kind.
+    fn exists(self, mc_version: i32, nether: bool) -> bool {
+        let dim = if nether {
+            cubiomes::DIM_NETHER
+        } else {
+            cubiomes::DIM_OVERWORLD
+        };
+        match self {
+            Kind::Spawn | Kind::Stronghold => !nether,
+            Kind::LavaPool | Kind::MagmaRavine => false,
+            _ => self
+                .structures()
+                .iter()
+                .any(|&id| cubiomes::structure_dim(id, mc_version) == Some(dim)),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Marker {
+    kind: Kind,
+    pos: Pos,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Job {
+    /// The biome tile whose north-west cell is (x, z) times TILE, with "scale" blocks per cell.
+    Biomes { nether: bool, scale: i32, x: i32, z: i32 },
+    /// The structures of the area whose north-west block is (x, z) times AREA.
+    Structures { nether: bool, x: i32, z: i32 },
+}
+
+enum Done {
+    Biomes(Job, Vec<i32>),
+    Structures(Job, Vec<Marker>),
+    Spawn(Pos),
+    Stronghold(Pos),
+}
+
+#[derive(Default)]
+struct Queue {
+    /// The most wanted job is last.
+    jobs: Mutex<Vec<Job>>,
+    wake: Condvar,
+    closed: AtomicBool,
+}
+
+struct Tile {
+    biomes: Vec<i32>,
+    texture: Option<egui::TextureHandle>,
+}
+
+pub struct MapView {
+    pub seed: i64,
+    mc_version: i32,
+    nether: bool,
+    /// The block in the middle of the view.
+    center: egui::Vec2,
+    blocks_per_point: f32,
+    /// What the filters recorded: overworld, then nether.
+    found: [Vec<Marker>; 2],
+    spawn: Option<Pos>,
+    strongholds: Vec<Pos>,
+    tiles: HashMap<Job, Tile>,
+    areas: HashMap<Job, Vec<Marker>>,
+    /// Jobs asked for and not answered yet.
+    requested: HashSet<Job>,
+    queue: Arc<Queue>,
+    results: mpsc::Receiver<Done>,
+    hidden: HashSet<Kind>,
+    icons: Vec<egui::TextureHandle>,
+    colors: [[u8; 3]; 256],
+}
+
+fn worker(queue: &Queue, results: &mpsc::Sender<Done>, ctx: &egui::Context, mc_version: i32, seed: i64) {
+    // One generator per dimension, made when first needed.
+    let mut generators: [Option<Generator>; 2] = [None, None];
+    loop {
+        let job = {
+            let mut jobs = queue.jobs.lock().unwrap();
+            loop {
+                if queue.closed.load(Ordering::Relaxed) {
+                    return;
+                }
+                if let Some(job) = jobs.pop() {
+                    break job;
+                }
+                jobs = queue.wake.wait(jobs).unwrap();
+            }
+        };
+        let nether = match job {
+            Job::Biomes { nether, .. } | Job::Structures { nether, .. } => nether,
+        };
+        let generator = generators[usize::from(nether)].get_or_insert_with(|| {
+            let mut generator = Generator::new(mc_version);
+            if nether {
+                generator.apply_nether(seed);
+            } else {
+                generator.apply_overworld(seed);
+            }
+            generator
+        });
+        let done = match job {
+            Job::Biomes { scale, x, z, .. } => {
+                let biomes = generator.biomes(scale, x * TILE, z * TILE, TILE as usize, TILE as usize);
+                Done::Biomes(job, biomes.unwrap_or_default())
+            }
+            Job::Structures { x, z, .. } => {
+                let types: Vec<i32> = Kind::ALL.iter().flat_map(|kind| kind.structures()).copied().collect();
+                let list = generator.structures(x * AREA, z * AREA, (x + 1) * AREA, (z + 1) * AREA, &types);
+                let markers = list
+                    .iter()
+                    .filter_map(|s| {
+                        let kind = Kind::of_structure(s.kind)?;
+                        Some(Marker {
+                            kind,
+                            pos: Pos { x: s.x, z: s.z },
+                        })
+                    })
+                    .collect();
+                Done::Structures(job, markers)
+            }
+        };
+        if results.send(done).is_err() {
+            return;
+        }
+        ctx.request_repaint();
+    }
+}
+
+impl MapView {
+    pub fn new(ctx: &egui::Context, seed: i64, info: &SeedInfo, filter: &Filter) -> Self {
+        let mc_version = filter.mc_version;
+        let mut found = [Vec::new(), Vec::new()];
+        for (dimension, kind, positions) in [
+            (0, Kind::Treasure, info.buried_treasures.as_slice()),
+            (0, Kind::Shipwreck, info.shipwrecks.as_slice()),
+            (0, Kind::RuinedPortal, info.ruined_portal.as_slice()),
+            (0, Kind::Village, info.villages.as_slice()),
+            (0, Kind::JunglePyramid, info.jungle_temples.as_slice()),
+            (0, Kind::DesertPyramid, info.desert_temples.as_slice()),
+            (0, Kind::MagmaRavine, info.magma_ravines.as_slice()),
+            (0, Kind::LavaPool, info.lava_pools.as_slice()),
+            (1, Kind::Bastion, info.bastions.as_slice()),
+            (1, Kind::Fortress, info.fortresses.as_slice()),
+        ] {
+            found[dimension].extend(positions.iter().map(|&pos| Marker { kind, pos }));
+        }
+
+        let queue = Arc::new(Queue::default());
+        let (sender, results) = mpsc::channel();
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(1).clamp(1, 4));
+        for _ in 0..threads {
+            let (queue, sender, ctx) = (queue.clone(), sender.clone(), ctx.clone());
+            std::thread::spawn(move || worker(&queue, &sender, &ctx, mc_version, seed));
+        }
+        // Spawn and strongholds take the longest, so they arrive one by one from their own thread.
+        let known_spawn = filter.spawn_point.then_some(info.spawn_point);
+        {
+            let (queue, ctx) = (queue.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                let mut generator = Generator::new(mc_version);
+                generator.apply_overworld(seed);
+                let spawn = known_spawn.unwrap_or_else(|| generator.spawn());
+                let _ = sender.send(Done::Spawn(spawn));
+                ctx.request_repaint();
+                let count = if mc_version >= mc::MC_1_9 { 128 } else { 3 };
+                let mut strongholds = Strongholds::new(mc_version, seed);
+                for _ in 0..count {
+                    if queue.closed.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    let Some(pos) = strongholds.next(&generator) else {
+                        return;
+                    };
+                    if sender.send(Done::Stronghold(pos)).is_err() {
+                        return;
+                    }
+                    ctx.request_repaint();
+                }
+            });
+        }
+
+        let icons = Kind::ALL
+            .iter()
+            .map(|&kind| ctx.load_texture(kind.name(), icons::image(kind), egui::TextureOptions::NEAREST))
+            .collect();
+        MapView {
+            seed,
+            mc_version,
+            nether: false,
+            center: egui::Vec2::ZERO,
+            blocks_per_point: 2.0,
+            found,
+            spawn: None,
+            strongholds: Vec::new(),
+            tiles: HashMap::new(),
+            areas: HashMap::new(),
+            requested: HashSet::new(),
+            queue,
+            results,
+            hidden: HashSet::new(),
+            icons,
+            colors: cubiomes::biome_colors(),
+        }
+    }
+
+    /// Whether everything in view has been drawn.
+    pub fn ready(&self) -> bool {
+        self.requested.is_empty() && !self.tiles.is_empty() && self.spawn.is_some()
+    }
+
+    fn icon(&self, kind: Kind) -> &egui::TextureHandle {
+        &self.icons[Kind::ALL.iter().position(|&k| k == kind).unwrap_or(0)]
+    }
+
+    fn scale(&self) -> i32 {
+        SCALES
+            .into_iter()
+            .find(|&scale| scale as f32 * 2.0 >= self.blocks_per_point)
+            .unwrap_or(256)
+    }
+
+    fn receive(&mut self) {
+        while let Ok(done) = self.results.try_recv() {
+            match done {
+                Done::Biomes(job, biomes) => {
+                    self.requested.remove(&job);
+                    self.tiles.insert(job, Tile { biomes, texture: None });
+                }
+                Done::Structures(job, markers) => {
+                    self.requested.remove(&job);
+                    self.areas.insert(job, markers);
+                }
+                Done::Spawn(pos) => {
+                    self.spawn = Some(pos);
+                    // Start at spawn unless the user has already moved the map.
+                    if self.center == egui::Vec2::ZERO {
+                        self.center = egui::vec2(pos.x as f32, pos.z as f32);
+                    }
+                }
+                Done::Stronghold(pos) => self.strongholds.push(pos),
+            }
+        }
+    }
+
+    /// Asks the workers for what is in view and missing, the middle of the view first.
+    fn request(&mut self, view: egui::Rect) {
+        let nether = self.nether;
+        let scale = self.scale();
+        let mut wanted = Vec::new();
+        let range =
+            |from: f32, to: f32, size: i32| (from / size as f32).floor() as i32..=(to / size as f32).floor() as i32;
+        let tile = scale * TILE;
+        for z in range(view.min.y, view.max.y, tile) {
+            for x in range(view.min.x, view.max.x, tile) {
+                wanted.push(Job::Biomes { nether, scale, x, z });
+            }
+        }
+        if self.blocks_per_point <= STRUCTURES_UP_TO {
+            for z in range(view.min.y, view.max.y, AREA) {
+                for x in range(view.min.x, view.max.x, AREA) {
+                    wanted.push(Job::Structures { nether, x, z });
+                }
+            }
+        }
+        wanted.retain(|job| !self.tiles.contains_key(job) && !self.areas.contains_key(job));
+        let middle = view.center();
+        let distance = |job: &Job| {
+            let (x, z, size) = match *job {
+                Job::Biomes { scale, x, z, .. } => (x, z, scale * TILE),
+                Job::Structures { x, z, .. } => (x, z, AREA),
+            };
+            let at = egui::pos2((x as f32 + 0.5) * size as f32, (z as f32 + 0.5) * size as f32);
+            at.distance_sq(middle)
+        };
+        wanted.sort_by(|a, b| distance(b).total_cmp(&distance(a)));
+
+        let mut jobs = self.queue.jobs.lock().unwrap();
+        // Jobs that scrolled out of view before a worker took them are dropped.
+        for job in jobs.drain(..) {
+            self.requested.remove(&job);
+        }
+        for job in wanted {
+            if self.requested.insert(job) {
+                jobs.push(job);
+            }
+        }
+        drop(jobs);
+        self.queue.wake.notify_all();
+
+        if self.tiles.len() > MAX_TILES {
+            let keep = view.expand(view.width());
+            self.tiles.retain(|job, _| match *job {
+                Job::Biomes {
+                    nether: n,
+                    scale: s,
+                    x,
+                    z,
+                } => {
+                    let size = (s * TILE) as f32;
+                    let rect =
+                        egui::Rect::from_min_size(egui::pos2(x as f32 * size, z as f32 * size), egui::vec2(size, size));
+                    n == nether && s == scale && rect.intersects(keep)
+                }
+                Job::Structures { .. } => false,
+            });
+        }
+    }
+
+    fn biome_at(&self, block: egui::Pos2) -> Option<i32> {
+        let scale = self.scale();
+        let cell = |v: f32| (v / scale as f32).floor() as i32;
+        let (x, z) = (cell(block.x), cell(block.y));
+        let job = Job::Biomes {
+            nether: self.nether,
+            scale,
+            x: x.div_euclid(TILE),
+            z: z.div_euclid(TILE),
+        };
+        let index = z.rem_euclid(TILE) * TILE + x.rem_euclid(TILE);
+        self.tiles.get(&job)?.biomes.get(index as usize).copied()
+    }
+
+    /// The markers to draw: found by the filters (true) first, then everything else in view.
+    fn markers(&self, view: egui::Rect) -> Vec<(Marker, bool)> {
+        let inside = |pos: Pos| view.contains(egui::pos2(pos.x as f32, pos.z as f32));
+        let found = &self.found[usize::from(self.nether)];
+        let mut list: Vec<(Marker, bool)> = Vec::new();
+        if self.blocks_per_point <= STRUCTURES_UP_TO {
+            for (job, markers) in &self.areas {
+                if !matches!(job, Job::Structures { nether, .. } if *nether == self.nether) {
+                    continue;
+                }
+                for marker in markers {
+                    if marker.kind.dense() && self.blocks_per_point > DENSE_UP_TO {
+                        continue;
+                    }
+                    // The filters' own marker is drawn instead.
+                    let near = |a: Pos, b: Pos| (a.x - b.x).abs() < 16 && (a.z - b.z).abs() < 16;
+                    if found.iter().any(|f| f.kind == marker.kind && near(f.pos, marker.pos)) {
+                        continue;
+                    }
+                    list.push((*marker, false));
+                }
+            }
+        }
+        if !self.nether {
+            list.extend(self.strongholds.iter().map(|&pos| {
+                (
+                    Marker {
+                        kind: Kind::Stronghold,
+                        pos,
+                    },
+                    false,
+                )
+            }));
+            list.extend(self.spawn.map(|pos| (Marker { kind: Kind::Spawn, pos }, false)));
+        }
+        list.extend(found.iter().map(|&marker| (marker, true)));
+        list.retain(|(marker, _)| inside(marker.pos) && !self.hidden.contains(&marker.kind));
+        list
+    }
+
+    fn controls(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            {
+                let before = self.nether;
+                ui.selectable_value(&mut self.nether, false, "Overworld");
+                ui.selectable_value(&mut self.nether, true, "Nether");
+                if self.nether != before {
+                    // The same place in the other dimension.
+                    self.center = if self.nether {
+                        self.center / 8.0
+                    } else {
+                        self.center * 8.0
+                    };
+                }
+                ui.separator();
+            }
+            if ui.button("−").on_hover_text("Zoom out").clicked() {
+                self.blocks_per_point = (self.blocks_per_point * 2.0).clamp(*ZOOM.start(), *ZOOM.end());
+            }
+            if ui.button("+").on_hover_text("Zoom in").clicked() {
+                self.blocks_per_point = (self.blocks_per_point / 2.0).clamp(*ZOOM.start(), *ZOOM.end());
+            }
+            if ui.button("Spawn").on_hover_text("Go back to the world spawn").clicked() {
+                let spawn = self.spawn.unwrap_or_default();
+                let spawn = egui::vec2(spawn.x as f32, spawn.z as f32);
+                self.center = if self.nether { spawn / 8.0 } else { spawn };
+                self.blocks_per_point = 2.0;
+            }
+            let kinds: Vec<Kind> = Kind::ALL
+                .iter()
+                .copied()
+                .filter(|kind| {
+                    kind.exists(self.mc_version, self.nether)
+                        || self.found[usize::from(self.nether)].iter().any(|f| f.kind == *kind)
+                })
+                .collect();
+            ui.menu_button("Structures", |ui| {
+                ui.horizontal(|ui| {
+                    if ui.button("Show all").clicked() {
+                        self.hidden.clear();
+                    }
+                    if ui.button("Hide all").clicked() {
+                        self.hidden.extend(Kind::ALL);
+                    }
+                });
+                ui.separator();
+                for kind in kinds {
+                    let icon = egui::Image::new(self.icon(kind)).fit_to_exact_size(egui::vec2(16.0, 16.0));
+                    let shown = !self.hidden.contains(&kind);
+                    let button = egui::Button::image_and_text(icon, kind.name()).selected(shown);
+                    if ui.add(button).clicked() {
+                        if shown {
+                            self.hidden.insert(kind);
+                        } else {
+                            self.hidden.remove(&kind);
+                        }
+                    }
+                }
+            });
+        });
+    }
+
+    pub fn ui(&mut self, ui: &mut egui::Ui) {
+        self.receive();
+        self.controls(ui);
+
+        let size = egui::vec2(ui.available_width(), (ui.available_height() - 34.0).max(120.0));
+        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
+        let cursor = if response.dragged() {
+            egui::CursorIcon::Grabbing
+        } else {
+            egui::CursorIcon::Grab
+        };
+        let response = response.on_hover_cursor(cursor);
+
+        if response.dragged() {
+            self.center -= response.drag_delta() * self.blocks_per_point;
+        }
+        let pointer = response.hover_pos();
+        if let Some(pointer) = pointer {
+            let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+            let factor = pinch * (scroll * 0.006).exp();
+            if factor != 1.0 {
+                let before = self.blocks_per_point;
+                self.blocks_per_point = (before / factor).clamp(*ZOOM.start(), *ZOOM.end());
+                // The block under the pointer stays under it.
+                self.center += (pointer - rect.center()) * (before - self.blocks_per_point);
+            }
+        }
+        let bpp = self.blocks_per_point;
+        let center = self.center;
+        let to_screen = |x: f32, z: f32| rect.center() + (egui::vec2(x, z) - center) / bpp;
+        let to_block = |p: egui::Pos2| (center + (p - rect.center()) * bpp).to_pos2();
+        let view = egui::Rect::from_min_max(to_block(rect.min), to_block(rect.max));
+        self.request(view);
+
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, 8.0, egui::Color32::from_rgb(9, 10, 13));
+        // Coarser tiles first, as a stand-in until the right ones arrive.
+        let current = self.scale();
+        let nether = self.nether;
+        let mut visible: Vec<Job> = self
+            .tiles
+            .keys()
+            .copied()
+            .filter(|job| match *job {
+                Job::Biomes { nether: n, scale, x, z } => {
+                    let size = (scale * TILE) as f32;
+                    let area =
+                        egui::Rect::from_min_size(egui::pos2(x as f32 * size, z as f32 * size), egui::vec2(size, size));
+                    n == nether && area.intersects(view)
+                }
+                Job::Structures { .. } => false,
+            })
+            .collect();
+        let order = |job: &Job| match *job {
+            Job::Biomes { scale, .. } => (scale == current, -scale),
+            Job::Structures { .. } => (false, 0),
+        };
+        visible.sort_by_key(order);
+        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+        for job in visible {
+            let Job::Biomes { scale, x, z, .. } = job else { continue };
+            let colors = &self.colors;
+            let Some(tile) = self.tiles.get_mut(&job) else { continue };
+            if tile.biomes.is_empty() {
+                continue;
+            }
+            let texture = tile.texture.get_or_insert_with(|| {
+                let mut rgb = vec![0u8; tile.biomes.len() * 3];
+                for (pixel, &id) in rgb.chunks_exact_mut(3).zip(&tile.biomes) {
+                    if let Some(color) = usize::try_from(id).ok().and_then(|id| colors.get(id)) {
+                        pixel.copy_from_slice(color);
+                    }
+                }
+                let image = egui::ColorImage::from_rgb([TILE as usize, TILE as usize], &rgb);
+                ui.ctx().load_texture("tile", image, egui::TextureOptions::NEAREST)
+            });
+            let size = (scale * TILE) as f32;
+            let min = to_screen(x as f32 * size, z as f32 * size);
+            let max = to_screen((x + 1) as f32 * size, (z + 1) as f32 * size);
+            painter.image(
+                texture.id(),
+                egui::Rect::from_min_max(min, max),
+                uv,
+                egui::Color32::WHITE,
+            );
+        }
+
+        // Icons, larger when zoomed in; the one under the pointer is named.
+        let icon_size = if bpp <= DENSE_UP_TO { 32.0 } else { 16.0 };
+        let markers = self.markers(view.expand(icon_size * bpp));
+        let mut hovered: Option<(f32, Marker)> = None;
+        for (marker, found) in &markers {
+            let at = to_screen(marker.pos.x as f32, marker.pos.z as f32);
+            if *found {
+                painter.circle(
+                    at,
+                    icon_size * 0.72,
+                    egui::Color32::from_black_alpha(150),
+                    egui::Stroke::new(2.0_f32, super::ACCENT),
+                );
+            }
+            let icon = egui::Rect::from_center_size(at, egui::vec2(icon_size, icon_size));
+            painter.image(self.icon(marker.kind).id(), icon, uv, egui::Color32::WHITE);
+            if let Some(pointer) = pointer {
+                let distance = at.distance(pointer);
+                if distance <= icon_size * 0.6 && hovered.is_none_or(|(best, _)| distance <= best) {
+                    hovered = Some((distance, *marker));
+                }
+            }
+        }
+        if let Some((_, marker)) = hovered {
+            let at = to_screen(marker.pos.x as f32, marker.pos.z as f32) + egui::vec2(0.0, -icon_size * 0.5 - 6.0);
+            let text = format!("{} ({}, {})", marker.kind.name(), marker.pos.x, marker.pos.z);
+            let font = egui::TextStyle::Small.resolve(ui.style());
+            let galley = painter.layout_no_wrap(text, font, egui::Color32::WHITE);
+            let label = egui::Rect::from_center_size(at - egui::vec2(0.0, galley.size().y * 0.5), galley.size())
+                .expand2(egui::vec2(6.0, 3.0));
+            let shift = (rect.left() + 4.0 - label.left()).max(0.0) - (label.right() - rect.right() + 4.0).max(0.0);
+            let label = label.translate(egui::vec2(shift, (rect.top() + 4.0 - label.top()).max(0.0)));
+            painter.rect_filled(label, 6.0, egui::Color32::from_black_alpha(220));
+            painter.galley(label.min + egui::vec2(6.0, 3.0), galley, egui::Color32::WHITE);
+        }
+
+        // A ruler in the corner.
+        let length = [1, 2, 5]
+            .iter()
+            .flat_map(|step| [10, 100, 1000, 10000].map(|unit| step * unit))
+            .filter(|&blocks| blocks as f32 / bpp <= 140.0)
+            .max()
+            .unwrap_or(10);
+        let from = rect.left_bottom() + egui::vec2(12.0, -12.0);
+        let to = from + egui::vec2(length as f32 / bpp, 0.0);
+        let shadow = egui::Stroke::new(4.0_f32, egui::Color32::from_black_alpha(160));
+        painter.line_segment([from, to], shadow);
+        painter.line_segment([from, to], egui::Stroke::new(2.0_f32, egui::Color32::WHITE));
+        let font = egui::TextStyle::Small.resolve(ui.style());
+        let at = from + egui::vec2(0.0, -4.0);
+        painter.text(
+            at + egui::vec2(1.0, 1.0),
+            egui::Align2::LEFT_BOTTOM,
+            format!("{length} blocks"),
+            font.clone(),
+            egui::Color32::BLACK,
+        );
+        painter.text(
+            at,
+            egui::Align2::LEFT_BOTTOM,
+            format!("{length} blocks"),
+            font,
+            egui::Color32::WHITE,
+        );
+        if !self.requested.is_empty() {
+            egui::Spinner::new().paint_at(
+                ui,
+                egui::Rect::from_center_size(rect.right_top() + egui::vec2(-18.0, 18.0), egui::vec2(16.0, 16.0)),
+            );
+        }
+
+        ui.horizontal(|ui| {
+            match pointer {
+                Some(pointer) => {
+                    let block = to_block(pointer);
+                    let name = self
+                        .biome_at(block)
+                        .and_then(|id| cubiomes::biome_name(self.mc_version, id))
+                        .unwrap_or("");
+                    ui.monospace(format!("{}, {}", block.x.floor(), block.y.floor()));
+                    ui.label(name.replace('_', " "));
+                }
+                None => {
+                    ui.weak("Drag to move, scroll to zoom.");
+                }
+            }
+            if bpp > STRUCTURES_UP_TO {
+                ui.weak("Zoom in to see structures.");
+            }
+        });
+    }
+}
+
+impl Drop for MapView {
+    fn drop(&mut self) {
+        // Under the lock, so that no worker misses it between its check and its wait.
+        let jobs = self.queue.jobs.lock().unwrap();
+        self.queue.closed.store(true, Ordering::Relaxed);
+        drop(jobs);
+        self.queue.wake.notify_all();
+    }
+}
