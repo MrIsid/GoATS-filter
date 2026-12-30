@@ -32,8 +32,9 @@ endif
 rust:
 	cargo build --release
 
+# Always passes an argument: without any, the program opens its window.
 rust-run:
-	./target/release/goats $(RUST_ARGS)
+	./target/release/goats --filter data/filter.txt $(RUST_ARGS)
 
 rust-test:
 	cargo test --release --features c-oracle

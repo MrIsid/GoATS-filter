@@ -93,7 +93,7 @@ pub struct SeedInfo {
     pub bt_loot: BtLoot,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RpLootRequirements {
     pub iron: i32,
     pub gold: i32,
@@ -102,7 +102,7 @@ pub struct RpLootRequirements {
     pub looting: i32,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ShipLootRequirements {
     pub iron: i32,
     pub gold: i32,
@@ -113,7 +113,7 @@ pub struct ShipLootRequirements {
     pub tnt: i32,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DtLootRequirements {
     pub iron: i32,
     pub gold: i32,
@@ -123,7 +123,7 @@ pub struct DtLootRequirements {
     pub god_apple: i32,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Filter {
     pub mc_version: i32,
     pub seed_requirement: u64,
@@ -404,6 +404,130 @@ impl Filter {
     }
 }
 
+/// The minor version number that filter codes use for a Cubiomes version (20 for 1.20).
+pub fn version_number(mc_version: i32) -> Option<i64> {
+    SUPPORTED_VERSIONS
+        .iter()
+        .position(|&v| v == mc_version)
+        .map(|i| i as i64)
+}
+
+impl Filter {
+    /// Writes the filter as a filter code, in the format of config.py. "version" is the minor
+    /// Minecraft version (20 for 1.20). The loot requirements decide the check_*_loot flags when
+    /// the code is parsed, so those flags are not read here.
+    pub fn to_code(&self, version: i64) -> Result<String, String> {
+        let mut code = Vec::new();
+        let mut put = |values: &[i64]| code.extend_from_slice(values);
+        let mask = |value: i32, what: &str| {
+            if value == 0 {
+                Err(format!("Select at least one {what}."))
+            } else {
+                Ok(value as i64)
+            }
+        };
+
+        let seeds = if self.seed_requirement >= u64::MAX - 1 {
+            -1
+        } else {
+            self.seed_requirement as i64
+        };
+        put(&[version, seeds, self.output_seed_info as i64]);
+
+        put(&[self.bastion as i64]);
+        if self.bastion {
+            put(&[
+                self.bast_range as i64,
+                mask(self.bast_types, "bastion type")?,
+                mask(self.bast_quadrants, "bastion quadrant")?,
+            ]);
+        }
+        put(&[self.fortress as i64]);
+        if self.fortress {
+            put(&[
+                self.fort_range as i64,
+                self.double_spawner as i64,
+                mask(self.fort_quadrants, "fortress quadrant")?,
+            ]);
+        }
+        put(&[self.stronghold as i64]);
+        if self.stronghold {
+            put(&[
+                self.fsg_stronghold as i64,
+                self.sh_range_from_ref as i64,
+                self.check_sh_ocean as i64,
+            ]);
+        }
+        put(&[self.village as i64]);
+        if self.village {
+            put(&[
+                self.village_range as i64,
+                mask(self.village_biome_code, "village biome")?,
+                mask(self.village_quadrants, "village quadrant")?,
+            ]);
+        }
+        put(&[self.ruined_portal as i64]);
+        if self.ruined_portal {
+            let l = self.rp_loot;
+            put(&[self.rp_range as i64, self.lava_portal as i64]);
+            put(&[l.iron, l.gold, l.light, l.obby, l.looting].map(i64::from));
+        }
+        put(&[self.lava_pool as i64]);
+        if self.lava_pool {
+            put(&[self.lava_range as i64, self.pool_minimum as i64]);
+        }
+        put(&[self.buried_treasure as i64]);
+        if self.buried_treasure {
+            let l = self.bt_loot;
+            put(&[self.bt_range, self.bt_exclude_range, self.bt_minimum, self.bt_maximum].map(i64::from));
+            put(&[l.iron, l.gold, l.tnt, l.emerald, l.diamond, l.food].map(i64::from));
+            put(&[mask(self.bt_quadrants, "buried treasure quadrant")?]);
+        }
+        put(&[self.spawn_point as i64]);
+        if self.spawn_point {
+            put(&[self.sp_range as i64, self.sp_accuracy as i64]);
+        }
+        put(&[self.end_towers as i64]);
+        if self.end_towers {
+            put(&[
+                mask(self.zero_direction, "dragon direction")?,
+                mask(self.zero_towers, "end tower")?,
+            ]);
+        }
+        put(&[self.shipwreck as i64]);
+        if self.shipwreck {
+            let l = self.ship_loot;
+            put(&[self.ship_range as i64, mask(self.ship_types, "shipwreck type")?]);
+            put(&[l.iron, l.gold, l.emerald, l.diamond, l.carrot, l.wheat, l.tnt].map(i64::from));
+            put(&[mask(self.ship_quadrants, "shipwreck quadrant")?]);
+        }
+        put(&[self.magma_ravine as i64]);
+        if self.magma_ravine {
+            put(&[
+                self.ravine_range as i64,
+                mask(self.ravine_quadrants, "magma ravine quadrant")?,
+            ]);
+        }
+        put(&[self.jungle_temple as i64]);
+        if self.jungle_temple {
+            put(&[self.jt_range as i64, mask(self.jt_quadrants, "jungle temple quadrant")?]);
+        }
+        put(&[self.desert_temple as i64]);
+        if self.desert_temple {
+            let l = self.dt_loot;
+            put(&[self.dt_range as i64]);
+            put(&[l.iron, l.gold, l.diamond, l.emerald, l.gunpowder, l.god_apple].map(i64::from));
+            put(&[mask(self.dt_quadrants, "desert temple quadrant")?]);
+        }
+        put(&[self.end_cage as i64]);
+        if self.end_cage {
+            put(&[self.cage_limit as i64]);
+        }
+
+        Ok(code.iter().map(i64::to_string).collect::<Vec<_>>().join(" "))
+    }
+}
+
 /// Whether the given bit of a quadrant code is set.
 pub fn get_bit(n: i32, bit: i32) -> bool {
     (n >> bit) & 1 != 0
@@ -441,6 +565,32 @@ mod tests {
         );
         assert_eq!(f.bt_quadrants, 15);
         assert!(!f.shipwreck && !f.end_cage);
+    }
+
+    #[test]
+    fn codes_survive_a_round_trip() {
+        let codes = [
+            "20 10 1 0 0 0 0 0 0 1 1 1 1 1 25 0 0 0 6 6 15 0 0 0 0 0 0 0",
+            // Every filter switched on.
+            "16 -1 0 1 8 15 15 1 8 1 15 1 0 1300 1 1 8 31 15 1 9 1 2 3 1 4 0 1 9 2 \
+             1 2 3 1 4 1 2 3 4 5 6 15 1 40 1 1 3 1023 1 9 5 1 2 3 4 0 0 0 15 1 9 15 1 9 15 \
+             1 9 3 3 3 3 0 1 15 1 5",
+        ];
+        for code in codes {
+            let version = code.split(' ').next().unwrap().parse().unwrap();
+            let filter = Filter::parse(code).unwrap();
+            assert_eq!(version_number(filter.mc_version), Some(version));
+            let written = filter.to_code(version).unwrap();
+            assert_eq!(Filter::parse(&written).unwrap(), filter, "{written}");
+            assert_eq!(written.split(' ').count(), code.split_whitespace().count());
+        }
+    }
+
+    #[test]
+    fn empty_selections_are_rejected() {
+        let mut filter = Filter::parse("20 1 0 0 0 0 1 8 31 15").unwrap();
+        filter.village_quadrants = 0;
+        assert_eq!(filter.to_code(20).unwrap_err(), "Select at least one village quadrant.");
     }
 
     #[test]

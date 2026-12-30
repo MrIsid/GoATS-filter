@@ -51,9 +51,20 @@ pub struct Stats {
     pub exhausted: u64,
 }
 
-struct Output<S, I> {
-    seeds: S,
-    seed_info: I,
+/// Lets another thread stop a running search and watch its progress.
+#[derive(Debug, Default)]
+pub struct Control {
+    /// Set to true to make the search return as soon as possible.
+    pub stop: AtomicBool,
+    /// Seeds run through the filters so far (updated in batches).
+    pub checked: AtomicU64,
+}
+
+/// How many seeds a thread checks between updates of Control::checked.
+const PROGRESS_BATCH: u64 = 4096;
+
+struct Output<F> {
+    on_found: F,
     found: u64,
 }
 
@@ -63,14 +74,21 @@ pub fn run<S: Write + Send, I: Write + Send>(
     filter: &Filter,
     threads: usize,
     base_seed: u64,
-    seeds: S,
-    seed_info: I,
+    mut seeds: S,
+    mut seed_info: I,
 ) -> Stats {
-    let output = Mutex::new(Output {
-        seeds,
-        seed_info,
-        found: 0,
-    });
+    run_with(filter, threads, base_seed, &Control::default(), |seed, info| {
+        print_seed(&mut seeds, &mut seed_info, seed, info, filter)
+    })
+}
+
+/// Like run, but hands every found seed to "on_found" and can be stopped through "control".
+/// The search also stops when "on_found" returns an error.
+pub fn run_with<F>(filter: &Filter, threads: usize, base_seed: u64, control: &Control, on_found: F) -> Stats
+where
+    F: FnMut(i64, &SeedInfo) -> std::io::Result<()> + Send,
+{
+    let output = Mutex::new(Output { on_found, found: 0 });
     let done = AtomicBool::new(filter.seed_requirement == 0);
     let checked = AtomicU64::new(0);
     let exhausted = AtomicU64::new(0);
@@ -84,6 +102,7 @@ pub fn run<S: Write + Send, I: Write + Send>(
                     SeedSource::new(base_seed.wrapping_add(thread as u64)),
                     output,
                     done,
+                    control,
                 );
                 checked.fetch_add(c, Ordering::Relaxed);
                 exhausted.fetch_add(e, Ordering::Relaxed);
@@ -99,19 +118,25 @@ pub fn run<S: Write + Send, I: Write + Send>(
     }
 }
 
-fn worker<S: Write, I: Write>(
+fn worker<F: FnMut(i64, &SeedInfo) -> std::io::Result<()>>(
     filter: &Filter,
     mut source: SeedSource,
-    output: &Mutex<Output<S, I>>,
+    output: &Mutex<Output<F>>,
     done: &AtomicBool,
+    control: &Control,
 ) -> (u64, u64) {
     let mut gens = Generators::new(filter.mc_version);
     let mut info = SeedInfo::default();
     let mut structure_seed = None;
     let mut biome_fails = 0;
     let (mut checked, mut exhausted) = (0u64, 0u64);
+    let mut reported = 0u64;
 
-    while !done.load(Ordering::Relaxed) {
+    while !done.load(Ordering::Relaxed) && !control.stop.load(Ordering::Relaxed) {
+        if checked - reported >= PROGRESS_BATCH {
+            control.checked.fetch_add(checked - reported, Ordering::Relaxed);
+            reported = checked;
+        }
         let random = source.next();
         checked += 1;
 
@@ -144,7 +169,7 @@ fn worker<S: Write, I: Write>(
                     break;
                 }
                 // Nobody is reading the results any more (closed pipe, full disk): stop searching.
-                if print_seed(&mut out, seed, &seed_result, filter).is_err() {
+                if (out.on_found)(seed, &seed_result).is_err() {
                     done.store(true, Ordering::Relaxed);
                     break;
                 }
@@ -171,15 +196,14 @@ fn worker<S: Write, I: Write>(
         }
     }
 
+    control
+        .checked
+        .fetch_add(checked.saturating_sub(reported), Ordering::Relaxed);
     (checked, exhausted)
 }
 
-fn print_seed<S: Write, I: Write>(
-    out: &mut Output<S, I>,
-    seed: i64,
-    info: &SeedInfo,
-    filter: &Filter,
-) -> std::io::Result<()> {
+/// The line printed for a found seed: the seed, then the buried treasure loot when it was filtered.
+pub fn seed_line(seed: i64, info: &SeedInfo, filter: &Filter) -> String {
     let mut line = seed.to_string();
     if filter.buried_treasure && filter.check_bt_loot {
         if let Some(bt) = info.buried_treasures.as_slice().first() {
@@ -190,11 +214,65 @@ fn print_seed<S: Write, I: Write>(
             );
         }
     }
-    writeln!(out.seeds, "{line}")?;
-    out.seeds.flush()?;
+    line
+}
+
+fn print_seed<S: Write, I: Write>(
+    seeds: &mut S,
+    seed_info: &mut I,
+    seed: i64,
+    info: &SeedInfo,
+    filter: &Filter,
+) -> std::io::Result<()> {
+    writeln!(seeds, "{}", seed_line(seed, info, filter))?;
+    seeds.flush()?;
 
     if filter.output_seed_info {
-        write_seed_info(&mut out.seed_info, seed, info, filter)?;
+        write_seed_info(seed_info, seed, info, filter)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CODE: &str = "20 3 0 0 0 0 0 0 0 1 1 1 1 1 0 0 0 0 0 0 15 0 0 0 0 0 0 0";
+
+    #[test]
+    fn run_with_reports_the_seeds_run_prints() {
+        let filter = Filter::parse(CODE).unwrap();
+        let mut printed = Vec::new();
+        run(&filter, 1, 7, &mut printed, std::io::sink());
+
+        let mut reported = Vec::new();
+        let control = Control::default();
+        let stats = run_with(&filter, 1, 7, &control, |seed, info| {
+            reported.push(seed_line(seed, info, &filter));
+            Ok(())
+        });
+
+        assert_eq!(stats.found, 3);
+        assert_eq!(control.checked.load(Ordering::Relaxed), stats.checked);
+        assert_eq!(
+            String::from_utf8(printed).unwrap().lines().collect::<Vec<_>>(),
+            reported
+        );
+    }
+
+    #[test]
+    fn a_stopped_search_returns() {
+        // Asks for more seeds than will ever be found before the stop.
+        let filter = Filter::parse(&CODE.replacen(" 3 ", " -1 ", 1)).unwrap();
+        let control = Control::default();
+        let mut found = 0;
+        let stats = run_with(&filter, 2, 7, &control, |_, _| {
+            found += 1;
+            if found == 2 {
+                control.stop.store(true, Ordering::Relaxed);
+            }
+            Ok(())
+        });
+        assert!(stats.found >= 2 && stats.found < 100);
+    }
 }
