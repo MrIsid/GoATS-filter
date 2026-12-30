@@ -2,6 +2,7 @@
 //! The tables are those of Minecraft 1.21 to 1.21.4 and of 1.21.11.
 
 use crate::cubiomes::{self, biome, mc, Generator, Pos};
+use crate::filter::RpEnchant;
 use crate::filters::shipwreck::ship_layout;
 use crate::rng::{xoroshiro_feature_rng, JavaRng};
 use std::fmt;
@@ -104,6 +105,53 @@ const ENCHANTMENTS: [(&str, i32, u16); 40] = [
     ("frost_walker", 2, FEET),
     ("mending", 1, ALL),
 ];
+
+/// The enchanted items of portal chests. Filter codes hold positions in this list.
+pub const GOLDEN_ITEMS: [&str; 9] = [
+    "golden_sword",
+    "golden_axe",
+    "golden_pickaxe",
+    "golden_shovel",
+    "golden_hoe",
+    "golden_helmet",
+    "golden_chestplate",
+    "golden_leggings",
+    "golden_boots",
+];
+
+/// The item with this number, from 1 on, in a filter code.
+pub fn golden_item(number: i32) -> Option<&'static str> {
+    GOLDEN_ITEMS.get(usize::try_from(number).ok()?.checked_sub(1)?).copied()
+}
+
+/// The enchantment with this number, from 1 on, in a filter code. The numbers are saved, so a
+/// new enchantment must not shift those of golden items.
+pub fn enchantment_name(number: i32) -> Option<&'static str> {
+    Some(ENCHANTMENTS.get(usize::try_from(number).ok()?.checked_sub(1)?)?.0)
+}
+
+pub(crate) fn looting_sword(level: i32) -> RpEnchant {
+    let looting = ENCHANTMENTS.iter().position(|e| e.0 == "looting");
+    RpEnchant {
+        item: 1,
+        enchant: looting.map_or(0, |index| index as i32 + 1),
+        level,
+    }
+}
+
+/// The enchantments a golden item of a portal chest can have, or any of them for item 0:
+/// number, name and highest level.
+pub fn portal_enchantments(item: i32) -> Vec<(i32, &'static str, i32)> {
+    let class = match golden_item(item) {
+        Some(item) => item_class(item),
+        None => ALL,
+    };
+    let numbered = ENCHANTMENTS.iter().zip(1..);
+    numbered
+        .filter(|((_, _, items), _)| items & class != 0)
+        .map(|(&(name, max_level, _), number)| (number, name, max_level))
+        .collect()
+}
 
 fn item_class(item: &str) -> u16 {
     const CLASSES: [(&str, u16); 10] = [
