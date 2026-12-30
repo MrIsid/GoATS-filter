@@ -697,6 +697,7 @@ impl Tab {
         }
 
         let columns = columns(&run.filter);
+        let expected = run.expected();
         let row_height = ui.text_style_height(&egui::TextStyle::Body) + 8.0;
         ui.spacing_mut().item_spacing.y = 0.0;
         egui::ScrollArea::horizontal().show(ui, |ui| {
@@ -709,7 +710,9 @@ impl Tab {
                 .sense(Sense::click())
                 .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
                 .column(egui_extras::Column::exact(28.0))
-                .column(egui_extras::Column::initial(190.0).at_least(120.0).clip(true));
+                .column(egui_extras::Column::initial(190.0).at_least(120.0).clip(true))
+                .column(egui_extras::Column::initial(90.0).at_least(60.0).clip(true))
+                .column(egui_extras::Column::initial(110.0).at_least(60.0).clip(true));
             for (name, _) in &columns {
                 let width = if name.ends_with("loot") { 300.0 } else { 120.0 };
                 table = table.column(egui_extras::Column::initial(width).at_least(60.0).clip(true));
@@ -721,10 +724,25 @@ impl Tab {
                 .column(egui_extras::Column::remainder())
                 .header(row_height, |mut header| {
                     header.col(|_| {});
-                    let names = std::iter::once("Seed").chain(columns.iter().map(|(name, _)| *name));
-                    for name in names {
+                    let fixed = [
+                        ("Seed", ""),
+                        (
+                            "Took",
+                            "Time since the seed before it, or since the start of the search",
+                        ),
+                        (
+                            "Expected",
+                            "Average time per seed, estimated before the search. Empty when the search \
+                             started before the estimate was ready.",
+                        ),
+                    ];
+                    let names = fixed.into_iter().chain(columns.iter().map(|(name, _)| (*name, "")));
+                    for (name, hint) in names {
                         header.col(|ui| {
-                            ui.label(RichText::new(name).small().color(theme().faint));
+                            let label = ui.label(RichText::new(name).small().color(theme().faint));
+                            if !hint.is_empty() {
+                                label.on_hover_text(hint);
+                            }
                         });
                     }
                     header.col(|_| {});
@@ -752,6 +770,15 @@ impl Tab {
                         row.col(|ui| {
                             glow(ui);
                             ui.label(RichText::new(found.seed.to_string()).monospace().color(theme().bright));
+                        });
+                        row.col(|ui| {
+                            glow(ui);
+                            ui.label(found.took.map_or(String::new(), forecast::took_text));
+                        });
+                        row.col(|ui| {
+                            glow(ui);
+                            let text = expected.map_or(String::new(), forecast::expected_text);
+                            ui.label(RichText::new(text).color(theme().faint));
                         });
                         for (_, text) in &columns {
                             row.col(|ui| {
@@ -867,7 +894,21 @@ impl Tab {
                     let mono = egui::TextStyle::Monospace.resolve(ui.style());
                     let small = egui::TextStyle::Small.resolve(ui.style());
                     let left = rect.left_center() + egui::vec2(12.0, 0.0);
-                    let up = if found.details.is_empty() { 0.0 } else { 11.0 };
+                    let took = found
+                        .took
+                        .map(|took| match run.expected() {
+                            Some(expected) => format!(
+                                "{} (expected {})",
+                                forecast::took_text(took),
+                                forecast::expected_text(expected)
+                            ),
+                            None => forecast::took_text(took),
+                        })
+                        .unwrap_or_default();
+                    let below = [took.as_str(), &found.details];
+                    let below: Vec<&str> = below.into_iter().filter(|text| !text.is_empty()).collect();
+                    let below = below.join(" \u{00B7} ");
+                    let up = if below.is_empty() { 0.0 } else { 11.0 };
                     clipped.text(
                         left - egui::vec2(0.0, up),
                         Align2::LEFT_CENTER,
@@ -878,7 +919,7 @@ impl Tab {
                     clipped.text(
                         left + egui::vec2(0.0, 11.0),
                         Align2::LEFT_CENTER,
-                        &found.details,
+                        &below,
                         small,
                         theme().faint,
                     );

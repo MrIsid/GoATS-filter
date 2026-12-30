@@ -38,6 +38,16 @@ impl Forecast {
     }
 }
 
+impl Forecast {
+    /// The estimate, if it was made for this very search: with the filters hidden it is not kept up to date.
+    pub fn result_for(&self, filter: &Filter, threads: usize) -> Option<Estimate> {
+        let mut filter = filter.clone();
+        filter.seed_requirement = self.filter.seed_requirement;
+        self.result()
+            .filter(|_| self.filter == filter && self.threads == threads)
+    }
+}
+
 /// Whether the filter asks for anything at all.
 fn asks(f: &Filter) -> bool {
     f.bastion
@@ -73,6 +83,24 @@ fn rough_time(seconds: f64) -> String {
         s if s < 730.0 * DAY => unit(DAY, "day", "days"),
         s if s < 1000.0 * 365.0 * DAY => unit(365.0 * DAY, "year", "years"),
         _ => "over 1000 years".to_owned(),
+    }
+}
+
+/// The time a seed took to find.
+pub fn took_text(seconds: f64) -> String {
+    if seconds < 0.1 {
+        "< 0.1 s".to_owned()
+    } else {
+        short_time(seconds)
+    }
+}
+
+/// The time a seed was expected to take, for a column beside the real one.
+pub fn expected_text(seconds: f64) -> String {
+    match seconds {
+        s if s < 0.1 => "< 0.1 s".to_owned(),
+        s if s < 10.0 => format!("~ {s:.1} s"),
+        _ => rough_time(seconds).replace("about", "~"),
     }
 }
 
@@ -169,12 +197,8 @@ impl Tab {
     /// The time a running search still needs: to its end, or to the next seed if it has none.
     pub(super) fn time_left(&self) -> Option<(&'static str, String)> {
         let run = self.run.as_ref().filter(|_| self.running())?;
-        let estimated = match run.estimate {
-            Some(Estimate::Every { seconds, .. }) => Some(seconds),
-            _ => None,
-        };
         let found = run.shared.results.lock().unwrap().len();
-        let each = time_per_find(estimated, run.started.elapsed().as_secs_f64(), found)?;
+        let each = time_per_find(run.expected(), run.started.elapsed().as_secs_f64(), found)?;
         let wanted = run.filter.seed_requirement;
         if wanted >= u64::MAX - 1 {
             return Some(("Next seed in", rough_time(each)));
