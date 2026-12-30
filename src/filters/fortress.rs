@@ -1,5 +1,5 @@
 use super::scan_quadrants;
-use crate::cubiomes::{fortress_spawners, structure};
+use crate::cubiomes::{fortress_spawners, structure, Generator};
 use crate::filter::SeedInfo;
 
 /// Finds fortresses within range of the origin.
@@ -21,4 +21,11 @@ pub fn double_spawner(lower48: i64, info: &mut SeedInfo, mc_version: i32) -> boo
         let dist_z = spawners[0].z - spawners[1].z;
         (-12..=12).contains(&dist_x) && (-12..=12).contains(&dist_z)
     })
+}
+
+/// Keeps the fortresses the game builds: since 1.18 a fortress only generates where its region has no bastion.
+pub fn fortress_biome(seed: i64, info: &mut SeedInfo, nether: &mut Generator) -> bool {
+    nether.apply_nether(seed);
+    info.fortresses
+        .retain(|&pos| nether.viable_structure_pos(structure::FORTRESS, pos) != 0)
 }

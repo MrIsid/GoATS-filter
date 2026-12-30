@@ -177,6 +177,12 @@ int biomeFilterLogic(int64_t seed, SeedInfo* seed_info, Filter* filter, Generato
 		}
 	}
 
+	if (filter->FORTRESS && filter->mc_version >= MC_1_18) {
+		if (!fortress_biome(seed, seed_info, world_gen)) {
+			return -1;
+		}
+	}
+
 	if (filter->STRONGHOLD) {
 		if (filter->fsg_stronghold) {
 			if (!fsg_stronghold_pos(seed, seed_info, filter->sh_range_from_ref, filter->check_sh_ocean, filter->mc_version, world_gen)) {
