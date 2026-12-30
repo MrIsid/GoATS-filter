@@ -190,7 +190,7 @@ pub fn biome_filter(seed: i64, info: &mut SeedInfo, f: &Filter, gens: &mut Gener
         if f.check_ship_loot && v < mc::MC_1_18 && !shipwreck::shipwreck_loot(seed, info, &f.ship_loot, v) {
             return Fail;
         }
-        if !shipwreck::shipwreck_biome(info, overworld) {
+        if !shipwreck::shipwreck_biome(info, v, overworld) {
             return Fail;
         }
     }

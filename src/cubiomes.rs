@@ -8,6 +8,7 @@ pub mod mc {
     pub const MC_1_3: i32 = 6;
     pub const MC_1_9: i32 = 12;
     pub const MC_1_13: i32 = 16;
+    pub const MC_1_15: i32 = 18;
     pub const MC_1_16_1: i32 = 19;
     pub const MC_1_16: i32 = 20;
     pub const MC_1_17: i32 = 21;
