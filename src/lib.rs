@@ -6,6 +6,7 @@ pub mod filter;
 pub mod filters;
 pub mod logic;
 pub mod loot;
+pub mod priority;
 pub mod rng;
 pub mod search;
 pub mod seedinfo;

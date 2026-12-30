@@ -1,5 +1,6 @@
 //! The desktop window: a form for the filters, a start/stop button and the list of found seeds.
 
+use std::cell::{Cell, RefCell};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -50,6 +51,23 @@ struct Run {
     filter: Filter,
     /// The same filter as a filter code, for saving.
     code: String,
+    /// How many seeds the hash covers, and the hash: seeds are only ever added.
+    hashed: Cell<(usize, u64)>,
+    /// A finished search as written in the session file, and its number of seeds: writing
+    /// thousands of seeds takes longer than a frame.
+    text: RefCell<(usize, String)>,
+}
+
+impl Run {
+    fn seeds_hash(&self) -> u64 {
+        let results = self.shared.results.lock().unwrap();
+        let (count, hash) = self.hashed.get();
+        let hash = results[count..]
+            .iter()
+            .fold(hash, |hash, found| add_seed(hash, found.seed));
+        self.hashed.set((results.len(), hash));
+        hash
+    }
 }
 
 /// One workspace: a filter form, its search and its map. Shown as a tab.
@@ -551,13 +569,21 @@ impl Tab {
             }
         };
         self.message.clear();
-        let shared = Arc::new(Shared::default());
+        let shared = Arc::new(Shared {
+            control: Control {
+                background: true,
+                ..Control::default()
+            },
+            ..Shared::default()
+        });
         self.run = Some(Run {
             shared: shared.clone(),
             started: Instant::now(),
             elapsed: None,
             filter: filter.clone(),
             code,
+            hashed: Cell::default(),
+            text: RefCell::default(),
         });
 
         let ctx = ctx.clone();
@@ -576,7 +602,8 @@ impl Tab {
                 } else {
                     shared.control.stop.store(true, Ordering::Relaxed);
                 }
-                ctx.request_repaint();
+                // Seeds can arrive faster than the window can draw them.
+                ctx.request_repaint_after(Duration::from_millis(50));
                 Ok(())
             });
             shared.finished.store(true, Ordering::Relaxed);
@@ -633,6 +660,8 @@ impl Tab {
                     elapsed: Some(Duration::try_from_secs_f64(run.seconds).unwrap_or_default()),
                     filter,
                     code: run.code.clone(),
+                    hashed: Cell::default(),
+                    text: RefCell::default(),
                 })
             }
             None => None,
@@ -669,9 +698,36 @@ impl Tab {
             .unwrap_or_default()
     }
 
+    /// The workspace as JSON, like snapshot().to_value() but without rewriting a finished search.
+    fn session_text(&self) -> String {
+        let Some(run) = self
+            .run
+            .as_ref()
+            .filter(|run| run.elapsed.is_some() && run.shared.finished.load(Ordering::Relaxed))
+        else {
+            return self.snapshot().to_value().to_string();
+        };
+        let count = run.shared.results.lock().unwrap().len();
+        let mut text = run.text.borrow_mut();
+        if text.1.is_empty() || text.0 != count {
+            let search = self.snapshot().run.map(|run| run.to_value().to_string());
+            *text = (count, search.unwrap_or_default());
+        }
+        let rest = Saved {
+            code: self.saved_code(),
+            run: None,
+            map: self.map.as_ref().filter(|_| self.map_open).map(MapView::state),
+        };
+        let mut json = rest.to_value().to_string();
+        json.pop();
+        json + ",\"search\":" + &text.1 + "}"
+    }
+
     /// Changes whenever something that a file holds changes, apart from where the map looks.
     fn fingerprint(&self) -> u64 {
-        fingerprint(&self.snapshot())
+        let run = self.run.as_ref().map(|run| (run.code.as_str(), run.seeds_hash()));
+        let map = self.map.as_ref().filter(|_| self.map_open).map(|map| map.seed);
+        fingerprint(&self.saved_code(), run, map)
     }
 
     fn dirty(&self) -> bool {
@@ -1028,11 +1084,7 @@ impl Tab {
             } else if primary_button(ui, "\u{25B6}  Start search", ACCENT).clicked() {
                 self.start(&ctx, threads);
             }
-            if let Some(run) = &mut self.run {
-                // Read the flag again: a search started by the button above is not finished.
-                if run.shared.finished.load(Ordering::Relaxed) && run.elapsed.is_none() {
-                    run.elapsed = Some(run.started.elapsed());
-                }
+            if let Some(run) = &self.run {
                 let elapsed = run.elapsed.unwrap_or_else(|| run.started.elapsed()).as_secs_f64();
                 let checked = run.shared.control.checked.load(Ordering::Relaxed);
                 let found = run.shared.results.lock().unwrap().len();
@@ -1198,17 +1250,25 @@ impl Tab {
 }
 
 /// Tells one saved state of a workspace from another, apart from where the map looks.
-fn fingerprint(saved: &Saved) -> u64 {
+/// "run" is the code of the search and the hash of its seeds.
+fn fingerprint(code: &str, run: Option<(&str, u64)>, map_seed: Option<i64>) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    saved.code.hash(&mut hasher);
-    if let Some(run) = &saved.run {
-        run.code.hash(&mut hasher);
-        for found in &run.seeds {
-            found.seed.hash(&mut hasher);
-        }
-    }
-    saved.map.as_ref().map(|map| map.seed).hash(&mut hasher);
+    (code, run, map_seed).hash(&mut hasher);
     hasher.finish()
+}
+
+fn saved_fingerprint(saved: &Saved) -> u64 {
+    let run = saved.run.as_ref().map(|run| {
+        let seeds = run.seeds.iter().fold(0, |hash, found| add_seed(hash, found.seed));
+        (run.code.as_str(), seeds)
+    });
+    fingerprint(&saved.code, run, saved.map.as_ref().map(|map| map.seed))
+}
+
+fn add_seed(hash: u64, seed: i64) -> u64 {
+    (hash.rotate_left(5) ^ seed as u64)
+        .wrapping_mul(0x9e37_79b9_7f4a_7c15)
+        .wrapping_add(1)
 }
 
 /// Writes a file through a temporary one, so that a failure leaves the old contents in place.
@@ -1464,19 +1524,20 @@ impl App {
 
     /// The open tabs as text, so that the next start shows them again, saved or not.
     fn session(&self) -> String {
-        let tabs: Vec<serde_json::Value> = self
+        let tabs: Vec<String> = self
             .tabs
             .iter()
             .map(|tab| {
-                serde_json::json!({
+                let about = serde_json::json!({
                     "number": tab.number,
                     "path": tab.path.as_ref().map(|path| path.to_string_lossy()),
                     "dirty": tab.dirty(),
-                    "workspace": tab.snapshot().to_value(),
                 })
+                .to_string();
+                format!("{},\"workspace\":{}}}", about.trim_end_matches('}'), tab.session_text())
             })
             .collect();
-        serde_json::json!({"active": self.active, "tabs": tabs}).to_string()
+        format!("{{\"active\":{},\"tabs\":[{}]}}", self.active, tabs.join(","))
     }
 
     fn restore_session(&mut self, ctx: &egui::Context, session: &str) {
@@ -1530,7 +1591,7 @@ impl App {
         let saved = tab.snapshot();
         write_file(path, &saved.to_json())?;
         tab.path = Some(path.to_path_buf());
-        tab.saved = Some(fingerprint(&saved));
+        tab.saved = Some(saved_fingerprint(&saved));
         Ok(())
     }
 
@@ -2148,6 +2209,12 @@ impl eframe::App for App {
                 self.finish_self_test(ctx, Err(error));
             }
         }
+        // Also for tabs in the background, whose searches end unseen.
+        for run in self.tabs.iter_mut().filter_map(|tab| tab.run.as_mut()) {
+            if run.shared.finished.load(Ordering::Relaxed) && run.elapsed.is_none() {
+                run.elapsed = Some(run.started.elapsed());
+            }
+        }
         // While a dialog asks something, the shortcuts must not change the tabs under it.
         let asking = self.dialog.is_some() || self.closing.is_some() || self.notice.is_some();
         let mut action = if asking { None } else { self.shortcuts(ctx) };
@@ -2379,6 +2446,38 @@ mod tests {
         let parsed = Filter::parse(&code).unwrap();
         filter.mc_version = parsed.mc_version;
         assert_eq!(parsed, filter);
+    }
+
+    #[test]
+    fn a_growing_search_keeps_its_fingerprint_and_session_text_right() {
+        let mut tab = Tab::new(1);
+        let shared = Arc::new(Shared::default());
+        tab.run = Some(Run {
+            shared: shared.clone(),
+            started: Instant::now(),
+            elapsed: Some(Duration::from_secs(1)),
+            filter: default_filter(),
+            code: tab.saved_code(),
+            hashed: Cell::default(),
+            text: RefCell::default(),
+        });
+        let mut last = tab.fingerprint();
+        for seed in 0..5 {
+            shared.results.lock().unwrap().push(Found {
+                seed,
+                details: String::new(),
+                info: SeedInfo::default(),
+            });
+            shared.finished.store(seed == 4, Ordering::Relaxed);
+            let saved = tab.snapshot();
+            assert_ne!(tab.fingerprint(), last);
+            last = tab.fingerprint();
+            assert_eq!(last, saved_fingerprint(&saved));
+            for _ in 0..2 {
+                let text: serde_json::Value = serde_json::from_str(&tab.session_text()).unwrap();
+                assert_eq!(text, saved.to_value());
+            }
+        }
     }
 
     #[test]

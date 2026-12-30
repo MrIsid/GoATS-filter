@@ -58,6 +58,8 @@ pub struct Control {
     pub stop: AtomicBool,
     /// Seeds run through the filters so far (updated in batches).
     pub checked: AtomicU64,
+    /// Run the search threads below normal priority, for a program with a window.
+    pub background: bool,
 }
 
 /// How many seeds a thread checks between updates of Control::checked.
@@ -97,6 +99,9 @@ where
         for thread in 0..threads.max(1) {
             let (output, done, checked, exhausted) = (&output, &done, &checked, &exhausted);
             scope.spawn(move || {
+                if control.background {
+                    crate::priority::lower_current_thread();
+                }
                 let (c, e) = worker(
                     filter,
                     SeedSource::new(base_seed.wrapping_add(thread as u64)),

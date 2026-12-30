@@ -137,21 +137,24 @@ fn seed_from_json(value: &Value) -> Option<SavedSeed> {
     Some(SavedSeed { seed, info })
 }
 
+impl SavedRun {
+    pub fn to_value(&self) -> Value {
+        json!({
+            "filter": self.code,
+            "checked": self.checked,
+            "seconds": self.seconds,
+            "seeds": self.seeds.iter().map(seed_to_json).collect::<Vec<_>>(),
+        })
+    }
+}
+
 impl Saved {
     pub fn to_value(&self) -> Value {
         let mut object = Map::new();
         object.insert("goats_workspace".into(), json!(FORMAT));
         object.insert("filter".into(), json!(self.code));
         if let Some(run) = &self.run {
-            object.insert(
-                "search".into(),
-                json!({
-                    "filter": run.code,
-                    "checked": run.checked,
-                    "seconds": run.seconds,
-                    "seeds": run.seeds.iter().map(seed_to_json).collect::<Vec<_>>(),
-                }),
-            );
+            object.insert("search".into(), run.to_value());
         }
         if let Some(map) = &self.map {
             object.insert(
