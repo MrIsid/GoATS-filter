@@ -8,6 +8,7 @@ use eframe::egui;
 use goats::cubiomes::{self, mc, structure, Generator, Pos, Strongholds};
 use goats::filter::{Filter, SeedInfo};
 use goats::filters::buried_treasure::{bt_loot_table_seed, bt_roll_loot};
+use goats::loot::{self, Chest};
 
 use super::icons;
 use super::workspace::SavedMap;
@@ -209,6 +210,8 @@ pub struct MapView {
     hidden: HashSet<Kind>,
     /// The marker clicked last, whose details are shown under the map.
     selected: Option<Marker>,
+    /// The chests of a marker of a dimension (nether or not), kept while it stays selected.
+    chests: Option<(Marker, bool, Chests)>,
     /// The room the details took in the last frame, kept free under the map.
     details_height: f32,
     icons: Vec<egui::TextureHandle>,
@@ -344,6 +347,7 @@ impl MapView {
             results,
             hidden: HashSet::new(),
             selected: None,
+            chests: None,
             details_height: 96.0,
             icons,
             colors: cubiomes::biome_colors(),
@@ -799,8 +803,40 @@ impl MapView {
     }
 
     /// What is known about the clicked marker.
+    /// Rolls the chests of a structure in the overworld.
+    fn chests_of(&self, marker: Marker) -> Chests {
+        let calculated = matches!(marker.kind, Kind::Shipwreck | Kind::RuinedPortal | Kind::DesertPyramid);
+        if !calculated || self.nether {
+            return Chests::None;
+        }
+        if !loot::supported(self.mc_version) {
+            return Chests::OtherVersion;
+        }
+        let mut overworld = Generator::new(self.mc_version);
+        overworld.apply_overworld(self.seed);
+        let chests = match marker.kind {
+            Kind::Shipwreck => loot::shipwreck_chests(self.seed, marker.pos, &overworld),
+            Kind::DesertPyramid => loot::desert_pyramid_chests(self.seed, marker.pos),
+            _ => loot::ruined_portal_chest(self.seed, marker.pos, self.mc_version, &overworld)
+                .into_iter()
+                .collect(),
+        };
+        if chests.is_empty() {
+            Chests::Beached
+        } else {
+            Chests::Found(chests)
+        }
+    }
+
     fn details(&mut self, ui: &mut egui::Ui) {
         let Some(marker) = self.selected else { return };
+        if self
+            .chests
+            .as_ref()
+            .is_none_or(|&(of, nether, _)| (of, nether) != (marker, self.nether))
+        {
+            self.chests = Some((marker, self.nether, self.chests_of(marker)));
+        }
         let (x, z) = (marker.pos.x, marker.pos.z);
         let mut close = false;
         let card = super::card().show(ui, |ui| {
@@ -854,6 +890,44 @@ impl MapView {
                         .on_hover_text("Only these items are calculated; the chest also holds other loot.");
                 });
             }
+            match self.chests.as_ref().map(|(_, _, chests)| chests) {
+                Some(Chests::OtherVersion) => {
+                    ui.weak("Chest contents are calculated for Minecraft 1.21 only.");
+                }
+                Some(Chests::Beached) => {
+                    ui.weak("A ship on a beach: its chests are not calculated.");
+                }
+                Some(Chests::Found(chests)) => {
+                    // A full chest is long: it scrolls rather than push the map out of a small window.
+                    let room = (ui.ctx().screen_rect().height() * 0.3).max(60.0);
+                    egui::ScrollArea::vertical()
+                        .id_salt("chests")
+                        .max_height(room)
+                        .show(ui, |ui| {
+                            for chest in chests {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(format!("{}:", chest.name))
+                                        .on_hover_text(format!("At {}, {}", chest.pos.x, chest.pos.z));
+                                    for stack in &chest.items {
+                                        let text = format!("{} {}", stack.count, item_name(stack));
+                                        ui.label(egui::RichText::new(text).color(super::ACCENT));
+                                    }
+                                });
+                            }
+                        });
+                    ui.horizontal_wrapped(|ui| {
+                        ui.weak("As in Minecraft 1.21 to 1.21.4.")
+                            .on_hover_text("Later releases changed these loot tables.");
+                        if marker.kind == Kind::RuinedPortal {
+                            ui.weak("Likely contents (hover for why).").on_hover_text(
+                                "The game has a portal type per group of biomes. GoATS takes the type from the \
+                                 surface biome, which can be wrong for a portal buried in a cave.",
+                            );
+                        }
+                    });
+                }
+                _ => {}
+            }
         });
         let height = card.response.rect.height() + ui.spacing().item_spacing.y;
         if (height - self.details_height).abs() > 0.5 {
@@ -873,6 +947,26 @@ impl Drop for MapView {
         self.queue.closed.store(true, Ordering::Relaxed);
         drop(jobs);
         self.queue.wake.notify_all();
+    }
+}
+
+/// What is known about the chests of a structure.
+enum Chests {
+    /// A structure without calculated chests.
+    None,
+    /// The version has other loot tables.
+    OtherVersion,
+    /// A ship on a beach.
+    Beached,
+    Found(Vec<Chest>),
+}
+
+/// "golden_axe" with ("fortune", 3) as "golden axe (fortune 3)".
+fn item_name(stack: &loot::Stack) -> String {
+    let name = stack.item.replace('_', " ");
+    match stack.enchant {
+        Some((enchant, level)) => format!("{name} ({} {level})", enchant.replace('_', " ")),
+        None => name,
     }
 }
 
