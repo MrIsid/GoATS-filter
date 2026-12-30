@@ -1,5 +1,5 @@
 //! Contents of loot chests, rolled the way the game does from a chest's loot table seed.
-//! The tables are those of Minecraft 1.21 to 1.21.4.
+//! The tables are those of Minecraft 1.21 to 1.21.4 and of 1.21.11.
 
 use crate::cubiomes::{self, biome, mc, Generator, Pos};
 use crate::filters::shipwreck::ship_layout;
@@ -58,9 +58,11 @@ const BOOK: u16 = 512;
 const ARMOR: u16 = HEAD | CHEST | LEGS | FEET;
 const TOOLS: u16 = AXE | HOE | SHOVEL | PICKAXE;
 const ALL: u16 = ARMOR | SWORD | TOOLS;
+/// An enchantment that came after 1.21.4.
+const LATER: u16 = 1024;
 
 /// The enchantments random loot can have, in the game's order: name, highest level, items.
-const ENCHANTMENTS: [(&str, i32, u16); 39] = [
+const ENCHANTMENTS: [(&str, i32, u16); 40] = [
     ("protection", 4, ARMOR),
     ("fire_protection", 4, ARMOR),
     ("feather_falling", 4, FEET),
@@ -96,6 +98,7 @@ const ENCHANTMENTS: [(&str, i32, u16); 39] = [
     ("piercing", 4, 0),
     ("density", 5, 0),
     ("breach", 4, 0),
+    ("lunge", 3, LATER),
     ("binding_curse", 1, ARMOR),
     ("vanishing_curse", 1, ALL),
     ("frost_walker", 2, FEET),
@@ -130,22 +133,22 @@ fn between(rng: &mut JavaRng, min: i32, max: i32) -> i32 {
     }
 }
 
-fn enchant(rng: &mut JavaRng, item: &str) -> (&'static str, i32) {
+fn enchant(rng: &mut JavaRng, item: &str, later: bool) -> (&'static str, i32) {
     let class = item_class(item);
     let fitting: Vec<_> = ENCHANTMENTS
         .iter()
-        .filter(|(_, _, items)| class == BOOK || items & class != 0)
+        .filter(|(_, _, items)| (later || items & LATER == 0) && (class == BOOK || items & class != 0))
         .collect();
     let &(name, max_level, _) = fitting[rng.next_int(fitting.len() as i32) as usize];
     (name, between(rng, 1, max_level))
 }
 
 /// Rolls a loot table. Stacks of the same item are added up and sorted by name.
-pub fn roll(table: &[Pool], loot_table_seed: i64) -> Vec<Stack> {
+pub fn roll(table: Table, loot_table_seed: i64, mc_version: i32) -> Vec<Stack> {
     let mut rng = JavaRng::new(loot_table_seed);
     let mut stacks: Vec<Stack> = Vec::new();
 
-    for pool in table {
+    for pool in table.into_iter().flatten() {
         let total: i32 = pool.entries.iter().map(|entry| entry.0).sum();
         for _ in 0..between(&mut rng, pool.rolls.0, pool.rolls.1) {
             let mut value = if pool.entries.len() == 1 {
@@ -173,7 +176,7 @@ pub fn roll(table: &[Pool], loot_table_seed: i64) -> Vec<Stack> {
                 Then::Single => {}
                 Then::Stack(min, max) => stack.count = between(&mut rng, min, max),
                 Then::Enchanted => {
-                    stack.enchant = Some(enchant(&mut rng, item));
+                    stack.enchant = Some(enchant(&mut rng, item, mc_version >= mc::MC_1_21_11));
                     if item == "book" {
                         stack.item = "enchanted_book";
                     }
@@ -307,6 +310,25 @@ pub const RUINED_PORTAL: &[Pool] = &[Pool {
     ],
 }];
 
+const PYRAMID_JUNK: Pool = Pool {
+    rolls: (4, 4),
+    entries: &[
+        stack(10, "bone", 1, 8),
+        stack(10, "gunpowder", 1, 8),
+        stack(10, "rotten_flesh", 1, 8),
+        stack(10, "string", 1, 8),
+        stack(10, "sand", 1, 8),
+    ],
+};
+
+const DUNE_TRIM: Pool = Pool {
+    rolls: (1, 1),
+    entries: &[
+        Entry(6, "", Single),
+        stack(1, "dune_armor_trim_smithing_template", 2, 2),
+    ],
+};
+
 pub const DESERT_PYRAMID: &[Pool] = &[
     Pool {
         rolls: (2, 4),
@@ -328,35 +350,76 @@ pub const DESERT_PYRAMID: &[Pool] = &[
             Entry(15, "", Single),
         ],
     },
-    Pool {
-        rolls: (4, 4),
-        entries: &[
-            stack(10, "bone", 1, 8),
-            stack(10, "gunpowder", 1, 8),
-            stack(10, "rotten_flesh", 1, 8),
-            stack(10, "string", 1, 8),
-            stack(10, "sand", 1, 8),
-        ],
-    },
-    Pool {
-        rolls: (1, 1),
-        entries: &[
-            Entry(6, "", Single),
-            stack(1, "dune_armor_trim_smithing_template", 2, 2),
-        ],
-    },
+    PYRAMID_JUNK,
+    DUNE_TRIM,
 ];
 
-/// The table of a chest by its name in the game ("shipwreck_supply", ...).
-pub fn table(name: &str) -> Option<&'static [Pool]> {
+/// 1.21.11: leather instead of the saddle, and copper horse armor.
+pub const DESERT_PYRAMID_LATER: &[Pool] = &[
+    Pool {
+        rolls: (2, 4),
+        entries: &[
+            stack(5, "diamond", 1, 3),
+            stack(15, "iron_ingot", 1, 5),
+            stack(15, "gold_ingot", 2, 7),
+            stack(15, "emerald", 1, 3),
+            stack(25, "bone", 4, 6),
+            stack(25, "spider_eye", 1, 3),
+            stack(25, "rotten_flesh", 3, 7),
+            stack(20, "leather", 1, 5),
+            Entry(15, "copper_horse_armor", Single),
+            Entry(15, "iron_horse_armor", Single),
+            Entry(10, "golden_horse_armor", Single),
+            Entry(5, "diamond_horse_armor", Single),
+            Entry(20, "book", Enchanted),
+            Entry(20, "golden_apple", Single),
+            Entry(2, "enchanted_golden_apple", Single),
+            Entry(15, "", Single),
+        ],
+    },
+    PYRAMID_JUNK,
+    DUNE_TRIM,
+];
+
+/// 1.21.11: one more pick in every shipwreck chest.
+const NAUTILUS_ARMOR: &[Pool] = &[Pool {
+    rolls: (1, 1),
+    entries: &[
+        Entry(148, "", Single),
+        Entry(20, "copper_nautilus_armor", Single),
+        Entry(10, "iron_nautilus_armor", Single),
+        Entry(5, "golden_nautilus_armor", Single),
+        Entry(2, "diamond_nautilus_armor", Single),
+    ],
+}];
+
+/// 1.21.11: one more pick in the portal chest.
+const LODESTONE: &[Pool] = &[Pool {
+    rolls: (1, 1),
+    entries: &[Entry(1, "", Single), stack(2, "lodestone", 1, 2)],
+}];
+
+/// A loot table: its pools, and those a later release added.
+pub type Table = [&'static [Pool]; 2];
+
+/// The table of a chest by its name in the game ("shipwreck_supply", ...), as of a version.
+pub fn table(name: &str, mc_version: i32) -> Option<Table> {
+    let later = mc_version >= mc::MC_1_21_11;
+    let added = |pools: &'static [Pool]| if later { pools } else { &[] };
     Some(match name {
-        "shipwreck_supply" => SHIPWRECK_SUPPLY,
-        "shipwreck_treasure" => SHIPWRECK_TREASURE,
-        "shipwreck_map" => SHIPWRECK_MAP,
-        "ruined_portal" => RUINED_PORTAL,
-        "desert_pyramid" => DESERT_PYRAMID,
+        "shipwreck_supply" => [SHIPWRECK_SUPPLY, added(NAUTILUS_ARMOR)],
+        "shipwreck_treasure" => [SHIPWRECK_TREASURE, added(NAUTILUS_ARMOR)],
+        "shipwreck_map" => [SHIPWRECK_MAP, added(NAUTILUS_ARMOR)],
+        "ruined_portal" => [RUINED_PORTAL, added(LODESTONE)],
+        "desert_pyramid" if later => [DESERT_PYRAMID_LATER, &[]],
+        "desert_pyramid" => [DESERT_PYRAMID, &[]],
         _ => return None,
     })
+}
+
+/// Rolls the chest with a table name at a loot table seed.
+fn roll_named(name: &str, loot_table_seed: i64, mc_version: i32) -> Vec<Stack> {
+    table(name, mc_version).map_or(Vec::new(), |table| roll(table, loot_table_seed, mc_version))
 }
 
 /// A chest of a structure.
@@ -402,11 +465,11 @@ fn chunk_seeds(seed: i64, block: Pos, salt: i64, skip: i32) -> crate::rng::Xoros
     rng
 }
 
-const SUPPLY: (&str, &[Pool]) = ("Supply chest", SHIPWRECK_SUPPLY);
-const MAP: (&str, &[Pool]) = ("Map chest", SHIPWRECK_MAP);
-const TREASURE: (&str, &[Pool]) = ("Treasure chest", SHIPWRECK_TREASURE);
+const SUPPLY: (&str, &str) = ("Supply chest", "shipwreck_supply");
+const MAP: (&str, &str) = ("Map chest", "shipwreck_map");
+const TREASURE: (&str, &str) = ("Treasure chest", "shipwreck_treasure");
 
-type ShipChest = ((&'static str, &'static [Pool]), i32, i32);
+type ShipChest = ((&'static str, &'static str), i32, i32);
 
 /// The chests of each ship template, in the order the game fills them: kind, x, z.
 const SHIP_CHESTS: [&[ShipChest]; 10] = [
@@ -424,7 +487,7 @@ const SHIP_CHESTS: [&[ShipChest]; 10] = [
 
 /// The chests of the shipwreck starting at a position.
 /// Nothing for a ship on a beach: the game builds those from other templates.
-pub fn shipwreck_chests(seed: i64, start: Pos, overworld: &Generator) -> Vec<Chest> {
+pub fn shipwreck_chests(seed: i64, start: Pos, mc_version: i32, overworld: &Generator) -> Vec<Chest> {
     const SALT: i64 = 40017;
     if !cubiomes::is_oceanic(overworld.biome_at(4, (start.x >> 2) + 2, 319 >> 2, (start.z >> 2) + 2)) {
         return Vec::new();
@@ -458,14 +521,14 @@ pub fn shipwreck_chests(seed: i64, start: Pos, overworld: &Generator) -> Vec<Che
                 name,
                 pos,
                 loot_table_seed,
-                items: roll(table, loot_table_seed),
+                items: roll_named(table, loot_table_seed, mc_version),
             }
         })
         .collect()
 }
 
 /// The four chests of the desert pyramid starting at a position.
-pub fn desert_pyramid_chests(seed: i64, start: Pos) -> Vec<Chest> {
+pub fn desert_pyramid_chests(seed: i64, start: Pos, mc_version: i32) -> Vec<Chest> {
     const SALT: i64 = 40001;
     // One call lowers the pyramid; then come the chests to the north, east, south and west.
     let mut rng = chunk_seeds(seed, start, SALT, 1);
@@ -487,7 +550,7 @@ pub fn desert_pyramid_chests(seed: i64, start: Pos) -> Vec<Chest> {
                     z: start.z + z,
                 },
                 loot_table_seed,
-                items: roll(DESERT_PYRAMID, loot_table_seed),
+                items: roll_named("desert_pyramid", loot_table_seed, mc_version),
             }
         })
         .collect()
@@ -558,6 +621,6 @@ pub fn ruined_portal_chest(seed: i64, start: Pos, mc_version: i32, overworld: &G
         name: "Chest",
         pos,
         loot_table_seed,
-        items: roll(RUINED_PORTAL, loot_table_seed),
+        items: roll_named("ruined_portal", loot_table_seed, mc_version),
     })
 }

@@ -208,7 +208,7 @@ pub fn biome_filter(seed: i64, info: &mut SeedInfo, f: &Filter, gens: &mut Gener
         }
         if f.check_ship_loot
             && loot::supported(v)
-            && !shipwreck::shipwreck_loot_1_21(seed, info, &f.ship_loot, overworld)
+            && !shipwreck::shipwreck_loot_1_21(seed, info, &f.ship_loot, v, overworld)
         {
             return Fail;
         }

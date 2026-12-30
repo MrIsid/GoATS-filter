@@ -28,7 +28,7 @@ fortress can attempt to generate, and whether the game put one there (`locate st
 ## chest_probe.py (chests of structures)
 
 `tests/reference/chests.tsv` records the shipwreck, ruined portal and desert pyramid chests of the
-structures above on 1.21.1 and 1.21.4: position, loot table, `LootTableSeed` and contents with enchantments.
+structures above on 1.21.1, 1.21.4 and 1.21.11: position, loot table, `LootTableSeed` and contents with enchantments.
 
 - `chest_probe.py SERVER_JAR STRUCTURES OUT_TSV --java JAVA --jobs N` takes "seed kind x z" lines,
   force-loads the chunks around each structure, finds the chests in the saved region files and reads them.

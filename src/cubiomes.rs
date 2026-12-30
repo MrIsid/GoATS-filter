@@ -22,8 +22,10 @@ pub mod mc {
     pub const MC_1_21_1: i32 = 26;
     /// 1.21.2 - 1.21.3
     pub const MC_1_21_3: i32 = 27;
-    /// 1.21.4 and later
+    /// 1.21.4 and later: the newest version Cubiomes knows.
     pub const MC_1_21: i32 = 28;
+    /// 1.21.11: the world of 1.21.4 with newer chest loot. Not a Cubiomes version.
+    pub const MC_1_21_11: i32 = 29;
 }
 
 pub mod structure {
@@ -100,6 +102,11 @@ struct RawGenerator {
     _private: [u8; 0],
 }
 
+/// The Cubiomes version that generates the world of a version.
+fn native(mc_version: i32) -> c_int {
+    mc_version.min(mc::MC_1_21)
+}
+
 extern "C" {
     fn goats_gen_new(mc: c_int) -> *mut RawGenerator;
     fn goats_gen_free(g: *mut RawGenerator);
@@ -153,7 +160,7 @@ unsafe impl Send for Generator {}
 
 impl Generator {
     pub fn new(mc_version: i32) -> Self {
-        let raw = unsafe { goats_gen_new(mc_version) };
+        let raw = unsafe { goats_gen_new(native(mc_version)) };
         Generator {
             raw: NonNull::new(raw).expect("out of memory"),
         }
@@ -243,13 +250,13 @@ pub struct Structure {
 
 /// The dimension a structure type generates in, or None when the version does not have it.
 pub fn structure_dim(structure: i32, mc_version: i32) -> Option<i32> {
-    let dim = unsafe { goats_structure_dim(structure, mc_version) };
+    let dim = unsafe { goats_structure_dim(structure, native(mc_version)) };
     (dim != 99).then_some(dim)
 }
 
 pub fn structure_pos(structure: i32, mc_version: i32, seed: i64, reg_x: i32, reg_z: i32) -> Option<Pos> {
     let mut pos = Pos::default();
-    let found = unsafe { getStructurePos(structure, mc_version, seed as u64, reg_x, reg_z, &mut pos) };
+    let found = unsafe { getStructurePos(structure, native(mc_version), seed as u64, reg_x, reg_z, &mut pos) };
     (found != 0).then_some(pos)
 }
 
@@ -263,7 +270,7 @@ pub struct Strongholds {
 impl Strongholds {
     pub fn new(mc_version: i32, seed: i64) -> Self {
         let mut iter = std::mem::MaybeUninit::<StrongholdIter>::zeroed();
-        let first_approx = unsafe { initFirstStronghold(iter.as_mut_ptr(), mc_version, seed as u64) };
+        let first_approx = unsafe { initFirstStronghold(iter.as_mut_ptr(), native(mc_version), seed as u64) };
         Strongholds {
             iter: unsafe { iter.assume_init() },
             first_approx,
@@ -280,16 +287,16 @@ impl Strongholds {
 /// Number of blaze spawners in the fortress and the positions of the first two.
 pub fn fortress_spawners(mc_version: i32, seed: i64, chunk_x: i32, chunk_z: i32) -> (i32, [Pos3; 2]) {
     let mut out = [Pos3::default(); 2];
-    let count = unsafe { goats_fortress_spawners(mc_version, seed as u64, chunk_x, chunk_z, out.as_mut_ptr()) };
+    let count = unsafe { goats_fortress_spawners(native(mc_version), seed as u64, chunk_x, chunk_z, out.as_mut_ptr()) };
     (count, out)
 }
 
 pub fn surface_height_end(mc_version: i32, seed: i64, x: i32, z: i32) -> i32 {
-    unsafe { getEndSurfaceHeight(mc_version, seed as u64, x, z) }
+    unsafe { getEndSurfaceHeight(native(mc_version), seed as u64, x, z) }
 }
 
 pub fn are_similar(mc_version: i32, id1: i32, id2: i32) -> bool {
-    unsafe { areSimilar(mc_version, id1, id2) != 0 }
+    unsafe { areSimilar(native(mc_version), id1, id2) != 0 }
 }
 
 pub fn is_deep_ocean(id: i32) -> bool {
@@ -309,7 +316,7 @@ pub fn biome_colors() -> [[u8; 3]; 256] {
 
 /// The game's name for a biome id, such as "deep_ocean".
 pub fn biome_name(mc_version: i32, id: i32) -> Option<&'static str> {
-    let name = unsafe { biome2str(mc_version, id) };
+    let name = unsafe { biome2str(native(mc_version), id) };
     if name.is_null() {
         return None;
     }
@@ -332,7 +339,7 @@ pub struct PortalVariant {
 /// The template of the ruined portal starting at a block position, standing in the given biome.
 pub fn portal_variant(mc_version: i32, seed: i64, pos: Pos, biome: i32) -> Option<PortalVariant> {
     let mut out = [0; 5];
-    let found = unsafe { goats_portal_variant(mc_version, seed as u64, pos.x, pos.z, biome, out.as_mut_ptr()) };
+    let found = unsafe { goats_portal_variant(native(mc_version), seed as u64, pos.x, pos.z, biome, out.as_mut_ptr()) };
     (found != 0).then(|| PortalVariant {
         category: out[0],
         giant: out[1] != 0,

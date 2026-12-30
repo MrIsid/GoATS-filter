@@ -71,7 +71,7 @@ fn chest_seeds(seed: i64, x: i32, z: i32, mc_version: i32) -> [i64; 4] {
 pub fn desert_temple_loot(seed: i64, info: &mut SeedInfo, required: &DtLootRequirements, mc_version: i32) -> bool {
     if loot::supported(mc_version) {
         return info.desert_temples.retain(|&pos| {
-            let chests = loot::desert_pyramid_chests(seed, pos);
+            let chests = loot::desert_pyramid_chests(seed, pos, mc_version);
             let has = |item| loot::count(&chests, item);
             has("iron_ingot") >= required.iron
                 && has("gold_ingot") >= required.gold
