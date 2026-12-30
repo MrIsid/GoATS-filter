@@ -102,6 +102,18 @@ extern "C" {
     fn areSimilar(mc: c_int, id1: c_int, id2: c_int) -> c_int;
     fn isDeepOcean(id: c_int) -> c_int;
     fn isOceanic(id: c_int) -> c_int;
+    fn goats_gen_biomes(
+        g: *const RawGenerator,
+        out: *mut c_int,
+        scale: c_int,
+        x: c_int,
+        z: c_int,
+        sx: c_int,
+        sz: c_int,
+        y: c_int,
+    ) -> c_int;
+    fn initBiomeColors(colors: *mut [u8; 3]);
+    fn biome2str(mc: c_int, id: c_int) -> *const std::ffi::c_char;
 }
 
 /// A Cubiomes biome generator for one dimension of one Minecraft version.
@@ -134,6 +146,25 @@ impl Generator {
 
     /// Returns 0 when the structure cannot generate, otherwise a non-zero value
     /// (the biome id for villages).
+    /// Biome ids of a "width" by "height" area at sea level, row by row from the north-west corner
+    /// (x, z). Coordinates and sizes are in units of "scale" blocks (4 or 16).
+    pub fn biomes(&self, scale: i32, x: i32, z: i32, width: usize, height: usize) -> Option<Vec<i32>> {
+        let mut out = vec![0; width * height];
+        let failed = unsafe {
+            goats_gen_biomes(
+                self.raw.as_ptr(),
+                out.as_mut_ptr(),
+                scale,
+                x,
+                z,
+                width as c_int,
+                height as c_int,
+                15,
+            )
+        };
+        (failed == 0).then_some(out)
+    }
+
     pub fn viable_structure_pos(&mut self, structure: i32, pos: Pos) -> i32 {
         unsafe { isViableStructurePos(structure, self.raw.as_ptr(), pos.x, pos.z, 0) }
     }
@@ -204,4 +235,20 @@ pub fn is_deep_ocean(id: i32) -> bool {
 
 pub fn is_oceanic(id: i32) -> bool {
     unsafe { isOceanic(id) != 0 }
+}
+
+/// The colour Cubiomes draws each biome id in.
+pub fn biome_colors() -> [[u8; 3]; 256] {
+    let mut colors = [[0u8; 3]; 256];
+    unsafe { initBiomeColors(colors.as_mut_ptr()) };
+    colors
+}
+
+/// The game's name for a biome id, such as "deep_ocean".
+pub fn biome_name(mc_version: i32, id: i32) -> Option<&'static str> {
+    let name = unsafe { biome2str(mc_version, id) };
+    if name.is_null() {
+        return None;
+    }
+    unsafe { std::ffi::CStr::from_ptr(name) }.to_str().ok()
 }
