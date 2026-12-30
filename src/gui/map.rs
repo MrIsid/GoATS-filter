@@ -10,6 +10,7 @@ use goats::filter::{Filter, SeedInfo};
 use goats::filters::buried_treasure::{bt_loot_table_seed, bt_roll_loot};
 
 use super::icons;
+use super::workspace::SavedMap;
 
 /// Cells along each side of a biome tile.
 const TILE: i32 = 128;
@@ -347,6 +348,32 @@ impl MapView {
             icons,
             colors: cubiomes::biome_colors(),
         }
+    }
+
+    /// Where the map looks, for a workspace file.
+    pub fn state(&self) -> SavedMap {
+        let mut hidden: Vec<String> = self.hidden.iter().map(|kind| kind.name().to_owned()).collect();
+        hidden.sort();
+        SavedMap {
+            seed: self.seed,
+            nether: self.nether,
+            center: [self.center.x, self.center.y],
+            blocks_per_point: self.blocks_per_point,
+            hidden,
+        }
+    }
+
+    pub fn restore(&mut self, saved: &SavedMap) {
+        self.nether = saved.nether;
+        self.center = egui::vec2(saved.center[0], saved.center[1]);
+        if saved.blocks_per_point.is_finite() {
+            self.blocks_per_point = saved.blocks_per_point.clamp(*ZOOM.start(), *ZOOM.end());
+        }
+        self.hidden = Kind::ALL
+            .iter()
+            .copied()
+            .filter(|kind| saved.hidden.iter().any(|name| name == kind.name()))
+            .collect();
     }
 
     /// Whether everything in view has been drawn.

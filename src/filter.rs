@@ -203,7 +203,7 @@ pub struct Filter {
 
 /// Cubiomes version for each minor version number used in filter codes (1.0 to 1.21).
 #[rustfmt::skip]
-const SUPPORTED_VERSIONS: [i32; 22] = [
+pub const SUPPORTED_VERSIONS: [i32; 22] = [
     mc::MC_1_0, 4, 5, mc::MC_1_3, 7, 8, 9, 10, 11, mc::MC_1_9,
     13, 14, 15, mc::MC_1_13, 17, 18, mc::MC_1_16, mc::MC_1_17, mc::MC_1_18, mc::MC_1_19,
     mc::MC_1_20, mc::MC_1_21,
