@@ -212,8 +212,10 @@ pub struct MapView {
     selected: Option<Marker>,
     /// The chests of a marker of a dimension (nether or not), kept while it stays selected.
     chests: Option<(Marker, bool, Chests)>,
-    /// The room the details took in the last frame, kept free under the map.
-    details_height: f32,
+    /// Where the details were drawn in the last frame, over the map.
+    details_rect: Option<egui::Rect>,
+    /// The coordinates and biome under the pointer, for the status bar.
+    pub under_pointer: String,
     icons: Vec<egui::TextureHandle>,
     colors: [[u8; 3]; 256],
 }
@@ -348,7 +350,8 @@ impl MapView {
             hidden: HashSet::new(),
             selected: None,
             chests: None,
-            details_height: 96.0,
+            details_rect: None,
+            under_pointer: String::new(),
             icons,
             colors: cubiomes::biome_colors(),
         }
@@ -537,8 +540,9 @@ impl MapView {
         list
     }
 
-    fn controls(&mut self, ui: &mut egui::Ui) {
+    fn controls(&mut self, ui: &mut egui::Ui, lead: impl FnOnce(&mut egui::Ui)) {
         ui.horizontal_wrapped(|ui| {
+            lead(ui);
             {
                 let before = self.nether;
                 ui.selectable_value(&mut self.nether, false, "Overworld");
@@ -605,19 +609,18 @@ impl MapView {
         self.mc_version
     }
 
-    pub fn ui(&mut self, ui: &mut egui::Ui) {
+    /// The toolbar, which begins with "lead", and the map in the rest of the space.
+    pub fn ui(&mut self, ui: &mut egui::Ui, lead: impl FnOnce(&mut egui::Ui)) {
         self.receive();
-        self.controls(ui);
+        egui::Frame::new()
+            .inner_margin(egui::Margin::symmetric(12, 5))
+            .show(ui, |ui| self.controls(ui, lead));
+        ui.spacing_mut().item_spacing.y = 0.0;
 
         if self.selected.is_some_and(|marker| self.hidden.contains(&marker.kind)) {
             self.selected = None;
         }
-        let below = if self.selected.is_some() {
-            34.0 + self.details_height
-        } else {
-            34.0
-        };
-        let size = egui::vec2(ui.available_width(), (ui.available_height() - below).max(120.0));
+        let size = ui.available_size().max(egui::vec2(120.0, 80.0));
         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
         let cursor = if response.dragged() {
             egui::CursorIcon::Grabbing
@@ -630,7 +633,10 @@ impl MapView {
             self.center -= response.drag_delta() * self.blocks_per_point;
         }
         // A touch has no hover; its tap still has a position.
-        let pointer = response.hover_pos().or_else(|| response.interact_pointer_pos());
+        let pointer = response
+            .hover_pos()
+            .or_else(|| response.interact_pointer_pos())
+            .filter(|at| self.details_rect.is_none_or(|details| !details.contains(*at)));
         if let Some(pointer) = pointer {
             let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
             let factor = pinch * (scroll * 0.006).exp();
@@ -649,7 +655,7 @@ impl MapView {
         self.request(view);
 
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 8.0, egui::Color32::from_rgb(9, 10, 13));
+        painter.rect_filled(rect, 0.0, super::BACKGROUND);
         // Coarser tiles first, as a stand-in until the right ones arrive.
         let current = self.scale();
         let nether = self.nether;
@@ -780,26 +786,26 @@ impl MapView {
             );
         }
 
-        ui.horizontal(|ui| {
-            match pointer {
-                Some(pointer) => {
-                    let block = to_block(pointer);
-                    let name = self
-                        .biome_at(block)
-                        .and_then(|id| cubiomes::biome_name(self.mc_version, id))
-                        .unwrap_or("");
-                    ui.monospace(format!("{}, {}", block.x.floor(), block.y.floor()));
-                    ui.label(name.replace('_', " "));
-                }
-                None => {
-                    ui.weak("Drag to move, scroll to zoom.");
-                }
+        let mut under = match pointer {
+            Some(pointer) => {
+                let block = to_block(pointer);
+                let name = self
+                    .biome_at(block)
+                    .and_then(|id| cubiomes::biome_name(self.mc_version, id))
+                    .unwrap_or("");
+                format!("{}   {}, {}", name.replace('_', " "), block.x.floor(), block.y.floor())
             }
-            if bpp > STRUCTURES_UP_TO {
-                ui.weak("Zoom in to see structures.");
-            }
-        });
-        self.details(ui);
+            None => String::new(),
+        };
+        if bpp > STRUCTURES_UP_TO {
+            under += "   Zoom in to see structures";
+        }
+        if under != self.under_pointer {
+            // The status bar was drawn before the map.
+            self.under_pointer = under;
+            ui.ctx().request_repaint();
+        }
+        self.details(ui, rect);
     }
 
     /// What is known about the clicked marker.
@@ -828,8 +834,12 @@ impl MapView {
         }
     }
 
-    fn details(&mut self, ui: &mut egui::Ui) {
-        let Some(marker) = self.selected else { return };
+    /// A card over the top right corner of the map.
+    fn details(&mut self, ui: &mut egui::Ui, map: egui::Rect) {
+        let Some(marker) = self.selected else {
+            self.details_rect = None;
+            return;
+        };
         if self
             .chests
             .as_ref()
@@ -839,7 +849,23 @@ impl MapView {
         }
         let (x, z) = (marker.pos.x, marker.pos.z);
         let mut close = false;
-        let card = super::card().show(ui, |ui| {
+        if let Some(rect) = self.details_rect {
+            // Clicks beside the buttons of the card must not reach the map.
+            ui.interact(rect, ui.id().with("details"), egui::Sense::click_and_drag());
+        }
+        let width = 340.0_f32.min(map.width() - 20.0);
+        let space = egui::Rect::from_min_max(
+            egui::pos2(map.right() - 10.0 - width, map.top() + 10.0),
+            map.right_bottom() - egui::vec2(10.0, 10.0),
+        );
+        let ui = &mut ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(space)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        ui.set_clip_rect(map);
+        let card = super::shell::floating().show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.add(egui::Image::new(self.icon(marker.kind)).fit_to_exact_size(egui::vec2(24.0, 24.0)));
@@ -933,11 +959,7 @@ impl MapView {
                 _ => {}
             }
         });
-        let height = card.response.rect.height() + ui.spacing().item_spacing.y;
-        if (height - self.details_height).abs() > 0.5 {
-            self.details_height = height;
-            ui.ctx().request_repaint();
-        }
+        self.details_rect = Some(card.response.rect);
         if close {
             self.selected = None;
         }
