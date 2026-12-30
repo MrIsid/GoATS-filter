@@ -9,14 +9,18 @@
 //!    together, on world seeds.
 //! 3. The chance that the chests hold the loot, calculated from the loot tables (from 1.21 on).
 //!
-//! The number of structure seeds per second is measured with the search itself.
+//! The number of structure seeds per second is measured with the search itself. Where loot is checked
+//! before biomes, a structure seed can keep the search busy for thousands of world seeds: too long to
+//! count them, so there the time of a structure seed is put together from its parts (`Tries`).
 
 use crate::cubiomes::{mc, structure, Generator, Pos};
 use crate::filter::{within_chunks, Filter, SeedInfo};
 use crate::filters::{desert_temple, ruined_portal, shipwreck};
-use crate::logic::{biome_filter, structure_filter, BiomeResult, Generators};
+use crate::logic::{
+    biome_filter, loot_before_biomes, structure_filter, structure_seed_filter, BiomeResult, Generators,
+};
 use crate::rng::{JavaRng, MASK48};
-use crate::search::{run_with, Control, SeedSource, BIOME_FAIL_LIMIT};
+use crate::search::{run_with, Control, SeedSource, BIOME_FAIL_LIMIT, WORLD_SEEDS};
 use crate::{loot, odds};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -142,7 +146,10 @@ impl Part {
 
 /// The filter without its loot requirements.
 fn without_loot(f: &Filter) -> Filter {
-    let mut f = f.clone();
+    let mut f = Filter {
+        ship_types: shipwreck::useful_types(f),
+        ..f.clone()
+    };
     if f.buried_treasure && f.check_bt_loot {
         // Only treasures with the loot count towards the maximum.
         f.bt_maximum = i32::MAX;
@@ -250,18 +257,16 @@ impl Loot {
             loot.treasure = odds::treasure(&f.bt_loot);
         }
         if f.shipwreck && f.check_ship_loot {
-            let chance = odds::ship(&f.ship_loot, f.ship_types, v).filter(|_| calculated);
+            let ship_types = shipwreck::useful_types(f);
+            let chance = odds::ship(&f.ship_loot, ship_types, v).filter(|_| calculated);
             loot.ship = chance.unwrap_or_else(|| {
                 // Only among the allowed kinds of ship: the others are gone before the loot is checked.
                 let kinds = shipwreck::TYPE_PIECES;
-                let allowed = kinds
-                    .iter()
-                    .filter(|&&pieces| f.ship_types & (1 << pieces) != 0)
-                    .count();
+                let allowed = kinds.iter().filter(|&&pieces| ship_types & (1 << pieces) != 0).count();
                 let both = sample(&|seed| {
                     let mut info = SeedInfo::default();
                     info.shipwrecks.push(place(seed));
-                    shipwreck::shipwreck_type(seed, &mut info, f.ship_types)
+                    shipwreck::shipwreck_type(seed, &mut info, ship_types)
                         && shipwreck::shipwreck_loot(seed, &mut info, &f.ship_loot, v)
                 });
                 both * kinds.len() as f64 / allowed.max(1) as f64
@@ -418,6 +423,138 @@ fn outer_treasures(info: &SeedInfo, f: &Filter, overworld: &mut Generator) -> i3
         .count() as i32
 }
 
+/// World seeds sampled per structure seed for `Tries`.
+const SAMPLED_WORLDS: usize = 16;
+
+/// What becomes of a structure seed whose loot is checked before its biomes.
+struct Tries {
+    /// The average number of finds of a structure seed whose structures are in place.
+    finds: f64,
+    /// The average number of world seeds tried of it.
+    worlds: f64,
+    variance: f64,
+    seen: bool,
+}
+
+impl Tries {
+    /// "with_loot" has, for each sampled structure seed, the chance that a world seed passes the loot
+    /// check, and "found" the average chance that it is a find.
+    fn new(with_loot: &[f64], found: &[f64]) -> Self {
+        let sum: f64 = found.iter().sum();
+        let seen = sum > 0.0;
+        // Biomes hardly depend on the structure seed, so their chance is taken from all together.
+        let total: f64 = with_loot.iter().sum::<f64>().max(f64::MIN_POSITIVE);
+        let suited = if seen {
+            sum / total
+        } else {
+            1.0 / (SAMPLED_WORLDS * found.len().max(1)) as f64
+        };
+        let (mut finds, mut worlds) = (0.0, 0.0);
+        for &loot in with_loot.iter().filter(|&&loot| loot > 0.0) {
+            let limit = (f64::from(BIOME_FAIL_LIMIT + 1) / loot).min(f64::from(WORLD_SEEDS));
+            let find = (loot * suited).min(1.0);
+            let chance = -(limit * (-find).ln_1p()).exp_m1();
+            finds += chance;
+            worlds += chance / find;
+        }
+        let n = with_loot.len().max(1) as f64;
+        Tries {
+            finds: finds / n,
+            worlds: worlds / n,
+            variance: if seen {
+                found.iter().map(|f| f * f).sum::<f64>() / (sum * sum)
+            } else {
+                1.0
+            },
+            seen,
+        }
+    }
+}
+
+/// Tries world seeds of structure seeds put together from the examples of each part.
+fn sample_tries(
+    filter: &Filter,
+    relaxed: &Filter,
+    loot: &Loot,
+    parts: &[(Part, Vec<(i64, SeedInfo)>)],
+    threads: usize,
+    cancel: &AtomicBool,
+) -> Tries {
+    // The 1.21 portal chest depends on the biome, so its loot is checked after the others.
+    let late = if loot::supported(filter.mc_version) {
+        loot.portal
+    } else {
+        1.0
+    };
+    let samples = Mutex::new((Vec::new(), Vec::new()));
+    on_threads(threads, cancel, |mut source, go_on| {
+        let mut gens = Generators::new(filter.mc_version);
+        while go_on() && samples.lock().unwrap().0.len() < 2 * ENOUGH {
+            let (lower48, mut info) = put_together(parts, &mut source);
+            let (mut with_loot, mut found) = (0.0, 0.0);
+            if structure_seed_filter(lower48, &mut info, relaxed, &mut gens) {
+                let any_number = Filter {
+                    bt_maximum: i32::MAX,
+                    ..filter.clone()
+                };
+                with_loot = loot.of(&info, 0, &any_number) / late;
+                for _ in 0..SAMPLED_WORLDS {
+                    let seed = lower48 | ((source.next() >> 48) << 48) as i64;
+                    let mut result = info;
+                    if biome_filter(seed, &mut result, relaxed, &mut gens) == BiomeResult::Pass {
+                        let outer = if filter.buried_treasure && filter.check_bt_loot {
+                            outer_treasures(&info, filter, &mut gens.overworld)
+                        } else {
+                            0
+                        };
+                        found += loot.of(&result, outer, filter) / SAMPLED_WORLDS as f64;
+                    }
+                }
+            }
+            let mut samples = samples.lock().unwrap();
+            samples.0.push(with_loot);
+            samples.1.push(found);
+        }
+    });
+    let (with_loot, found) = samples.into_inner().unwrap();
+    Tries::new(&with_loot, &found)
+}
+
+/// A structure seed with an example of each part.
+fn put_together(parts: &[(Part, Vec<(i64, SeedInfo)>)], source: &mut SeedSource) -> (i64, SeedInfo) {
+    let mut lower48 = (source.next() & MASK48) as i64;
+    let mut info = SeedInfo::default();
+    for (part, examples) in parts {
+        let (seed, example) = &examples[(source.next() % examples.len() as u64) as usize];
+        part.copy(example, &mut info);
+        // The biomes of the Nether depend on the structure seed.
+        if matches!(part, Part::Nether) {
+            lower48 = *seed;
+        }
+    }
+    (lower48, info)
+}
+
+/// The time one thread needs to look for the structures of a structure seed, in seconds.
+fn structure_time(filter: &Filter, threads: usize, cancel: &AtomicBool) -> f64 {
+    let sums = Mutex::new((0.0, 0u64));
+    on_threads(threads, cancel, |mut source, go_on| {
+        let (start, mut tries) = (Instant::now(), 0u64);
+        while go_on() && start.elapsed() < STEP / 7 {
+            for _ in 0..1024 {
+                let mut info = SeedInfo::default();
+                let passed = structure_filter((source.next() & MASK48) as i64, &mut info, filter);
+                std::hint::black_box((passed, &info));
+            }
+            tries += 1024;
+        }
+        let mut sums = sums.lock().unwrap();
+        (sums.0, sums.1) = (sums.0 + start.elapsed().as_secs_f64(), sums.1 + tries);
+    });
+    let (time, tries) = sums.into_inner().unwrap();
+    time / tries.max(1) as f64
+}
+
 /// Estimates how long the search takes per find on this many threads. Takes a few seconds itself.
 /// Returns nothing when cancelled.
 pub fn estimate(filter: &Filter, threads: usize, cancel: &AtomicBool) -> Option<Estimate> {
@@ -441,21 +578,19 @@ pub fn estimate(filter: &Filter, threads: usize, cancel: &AtomicBool) -> Option<
 
     // The expected finds of a structure seed whose structures are in place.
     let mut suited = 1.0;
-    if seen {
+    let mut tries = None;
+    if seen && loot_before_biomes(filter) {
+        let sampled = sample_tries(filter, &relaxed, &loot, &parts, threads, cancel);
+        variance += sampled.variance;
+        seen = sampled.seen;
+        suited = sampled.finds;
+        tries = Some((sampled.worlds, structure_time(filter, threads, cancel)));
+    } else if seen {
         let sums = Mutex::new((0u64, 0.0, 0.0));
         on_threads(threads, cancel, |mut source, go_on| {
             let mut gens = Generators::new(filter.mc_version);
             while go_on() && sums.lock().unwrap().0 < 8 * ENOUGH as u64 {
-                let mut lower48 = (source.next() & MASK48) as i64;
-                let mut info = SeedInfo::default();
-                for (part, examples) in &parts {
-                    let (seed, example) = &examples[(source.next() % examples.len() as u64) as usize];
-                    part.copy(example, &mut info);
-                    // The biomes of the Nether depend on the structure seed.
-                    if matches!(part, Part::Nether) {
-                        lower48 = *seed;
-                    }
-                }
+                let (lower48, info) = put_together(&parts, &mut source);
                 // Before 1.18 a structure has the same loot in all world seeds of a structure seed.
                 let fixed_loot = filter.mc_version < mc::MC_1_18;
                 let limited = filter.buried_treasure && filter.check_bt_loot;
@@ -538,11 +673,21 @@ pub fn estimate(filter: &Filter, threads: usize, cancel: &AtomicBool) -> Option<
 
     let structure_seeds = control.structure_seeds.into_inner().max(1) as f64;
     let needed = 1.0 / (placed * suited);
-    let seconds = needed * time / structure_seeds;
+    let (mut seconds, mut seeds) = (
+        needed * time / structure_seeds,
+        needed * stats.checked as f64 / structure_seeds,
+    );
+    if let Some((worlds, structure_time)) = tries {
+        // The first world seed of a structure seed is counted together with it.
+        let tried = stats.checked as f64 - structure_seeds * (1.0 - placed);
+        let world_time = (threads.max(1) as f64 * time - structure_seeds * structure_time) / tried.max(1.0);
+        seconds = needed * (structure_time + placed * worlds * world_time.max(0.0)) / threads.max(1) as f64;
+        seeds = needed * (1.0 + placed * worlds);
+    }
     Some(if seen {
         Estimate::Every {
             seconds,
-            seeds: needed * stats.checked as f64 / structure_seeds,
+            seeds,
             spread: variance.sqrt(),
         }
     } else {
