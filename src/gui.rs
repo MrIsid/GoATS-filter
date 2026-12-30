@@ -12,6 +12,7 @@ mod icons;
 mod map;
 mod shell;
 mod sizes;
+mod title_bar;
 mod workspace;
 
 use eframe::egui;
@@ -2135,6 +2136,11 @@ impl eframe::App for App {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
         pointer_cursor(ctx);
+        title_bar::window_edges(ctx);
+    }
+
+    fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        title_bar::release_pointer(ctx, input);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
@@ -2170,9 +2176,12 @@ fn pointer_cursor(ctx: &egui::Context) {
 
 fn options() -> eframe::NativeOptions {
     eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1280.0, 860.0])
-            .with_min_inner_size([320.0, 320.0]),
+        viewport: title_bar::without_system_bar(
+            egui::ViewportBuilder::default()
+                .with_icon(icons::window_icon())
+                .with_inner_size([1280.0, 860.0])
+                .with_min_inner_size([320.0, 320.0]),
+        ),
         ..Default::default()
     }
 }

@@ -101,7 +101,8 @@ impl App {
         let mut action = None;
         let wide = self.size == Size::Wide;
         egui::TopBottomPanel::top("menu")
-            .frame(bar(BAR, 10, 3))
+            .frame(bar(BAR, 0, 0))
+            .exact_height(title_bar::HEIGHT)
             .show_separator_line(false)
             .show(ctx, |ui| action = self.menu_ui(ctx, ui).or(action));
         egui::TopBottomPanel::top("tabs")
@@ -231,6 +232,19 @@ impl App {
     /// One screen at a time, with a bar for switching at the bottom.
     pub(super) fn narrow_ui(&mut self, ctx: &egui::Context) -> Option<Action> {
         let mut action = None;
+        // A bar of its own: the one below is full of controls for fingers.
+        egui::TopBottomPanel::top("narrow_title")
+            .exact_height(30.0)
+            .frame(bar(BAR, 0, 0))
+            .show_separator_line(false)
+            .show(ctx, |ui| {
+                let free = title_bar::title_bar(ui, ui.max_rect());
+                let left = egui::UiBuilder::new().max_rect(free.shrink2(egui::vec2(12.0, 0.0)));
+                ui.new_child(left).horizontal_centered(|ui| {
+                    title_bar::logo(ui, 16.0);
+                    ui.label(RichText::new("GoATS").small().color(FAINT));
+                });
+            });
         egui::TopBottomPanel::top("narrow_top")
             .frame(bar(BAR, 4, 2))
             .show(ctx, |ui| action = self.narrow_top_ui(ui).or(action));

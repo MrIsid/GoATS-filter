@@ -15,6 +15,8 @@ c-oracle = []
 
 [build-dependencies]
 cc = "1"
+# Puts the icon into the .exe file.
+winresource = "0.1"
 
 [profile.release]
 opt-level = 3
