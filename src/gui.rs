@@ -10,14 +10,16 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 mod icons;
 mod map;
 mod shell;
+mod sizes;
 mod workspace;
 
 use eframe::egui;
 use goats::cubiomes::Pos;
-use goats::filter::{version_name, version_number, Filter, SeedInfo};
+use goats::filter::{version_number, Filter, SeedInfo};
 use goats::search::{self, Control};
 use map::MapView;
 use shell::{group, section, Help, Look, Palette, Prompt, Question};
+use sizes::{amount, is_touch, Screen, Size};
 use workspace::{Collection, Entry, Saved, SavedRun, SavedSeed};
 
 const CODE_KEY: &str = "filter_code";
@@ -94,8 +96,11 @@ struct Tab {
     run: Option<Run>,
     map: Option<MapView>,
     map_open: bool,
-    /// Set by a new search: the first seed it finds opens on the map, if no map was opened before.
+    /// Set by a new search: the first seed it finds opens on the map, unless the map shows a seed
+    /// the user chose.
     show_first: bool,
+    /// Set when a seed was opened on purpose, until the window has turned to the map.
+    opened: bool,
 }
 
 /// What the open file dialog is for.
@@ -115,6 +120,14 @@ pub struct App {
     collections_open: bool,
     filters_open: bool,
     seeds_open: bool,
+    size: Size,
+    /// Whether controls are sized for fingers, and whether a finger has been seen.
+    large_controls: bool,
+    touched: bool,
+    /// The filters over the map, in a window of medium width.
+    drawer_open: bool,
+    /// The one part of the window a narrow window shows.
+    screen: Screen,
     /// The text of the field that narrows the filter list.
     filter_query: String,
     /// Workspace files opened or saved lately, newest first.
@@ -274,7 +287,8 @@ const TEXT: egui::Color32 = egui::Color32::from_rgb(200, 200, 206);
 const BRIGHT: egui::Color32 = egui::Color32::from_rgb(236, 236, 240);
 
 /// The window's look: neutral greys, one accent colour, short animations.
-fn apply_theme(ctx: &egui::Context) {
+/// "touch" makes everything large enough for a finger.
+fn apply_theme(ctx: &egui::Context, touch: bool) {
     use egui::{Color32, CornerRadius, FontId, Stroke, TextStyle};
     let mut style = (*ctx.style()).clone();
     style.text_styles = [
@@ -291,6 +305,16 @@ fn apply_theme(ctx: &egui::Context) {
     style.spacing.window_margin = egui::Margin::same(16);
     style.spacing.menu_margin = egui::Margin::same(5);
     style.animation_time = 0.12;
+    if touch {
+        style.text_styles.insert(TextStyle::Body, FontId::proportional(16.0));
+        style.text_styles.insert(TextStyle::Button, FontId::proportional(16.0));
+        style.text_styles.insert(TextStyle::Monospace, FontId::monospace(15.0));
+        style.text_styles.insert(TextStyle::Small, FontId::proportional(13.0));
+        style.spacing.button_padding = egui::vec2(12.0, 6.0);
+        style.spacing.interact_size = egui::vec2(44.0, 44.0);
+        style.spacing.icon_width = 22.0;
+        style.spacing.icon_width_inner = 14.0;
+    }
 
     let v = &mut style.visuals;
     *v = egui::Visuals::dark();
@@ -327,16 +351,13 @@ fn apply_theme(ctx: &egui::Context) {
     ctx.all_styles_mut(|s| *s = style.clone());
 }
 
-fn card() -> egui::Frame {
-    egui::Frame::new()
-        .fill(CARD)
-        .corner_radius(10)
-        .inner_margin(egui::Margin::symmetric(12, 8))
-}
-
 /// A sliding on/off switch.
 fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
-    let size = egui::vec2(28.0, 16.0);
+    let size = if is_touch(ui) {
+        egui::vec2(44.0, 26.0)
+    } else {
+        egui::vec2(28.0, 16.0)
+    };
     let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
     if response.clicked() {
         *on = !*on;
@@ -429,7 +450,10 @@ fn short_time(seconds: f64) -> String {
 
 /// The one coloured button of a panel, as wide as the panel.
 fn primary_button(ui: &mut egui::Ui, text: &str, color: egui::Color32) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), ui.spacing().interact_size.y.max(32.0)),
+        egui::Sense::click(),
+    );
     let hover = ui.ctx().animate_bool_responsive(response.id, response.hovered());
     let color = ui
         .ctx()
@@ -457,7 +481,7 @@ fn number(ui: &mut egui::Ui, label: &str, value: &mut i32, range: std::ops::Rang
     ui.horizontal(|ui| {
         ui.label(label);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add(egui::DragValue::new(value).range(range).clamp_existing_to_range(false));
+            amount(ui, value, range);
         });
     });
 }
@@ -491,6 +515,12 @@ fn loot(ui: &mut egui::Ui, items: &mut [(&str, &mut i32, i32)]) {
     ui.label("Minimum loot");
     // Each filter's grid needs its own id, or they overwrite each other's column widths.
     let id = ui.id().with(("loot", items.first().map(|item| &*item.1 as *const i32)));
+    if is_touch(ui) {
+        for (label, value, max) in items.iter_mut() {
+            number(ui, label, value, 0..=*max);
+        }
+        return;
+    }
     egui::Grid::new(id).num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
         for (i, (label, value, max)) in items.iter_mut().enumerate() {
             ui.horizontal(|ui| {
@@ -765,8 +795,8 @@ impl Tab {
                 ui.horizontal(|ui| {
                     ui.label("Treasures, from and to");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add(egui::DragValue::new(&mut f.bt_maximum).range(1..=8));
-                        ui.add(egui::DragValue::new(&mut f.bt_minimum).range(1..=8));
+                        amount(ui, &mut f.bt_maximum, 1..=8);
+                        amount(ui, &mut f.bt_minimum, 1..=8);
                     });
                 });
                 f.bt_exclude_range = f.bt_exclude_range.max(f.bt_range);
@@ -1109,6 +1139,7 @@ impl Tab {
             map: None,
             map_open: false,
             show_first: false,
+            opened: false,
         };
         // A fresh workspace has nothing worth saving.
         tab.saved = Some(tab.fingerprint());
@@ -1119,6 +1150,7 @@ impl Tab {
     /// another one is drawn for the given version, or the version of the form.
     fn inspect(&mut self, ctx: &egui::Context, seed: i64, mc_version: Option<i32>) {
         let version = usize::try_from(self.version).ok();
+        let follows_version = mc_version.is_none();
         let mc_version = mc_version.or_else(|| goats::filter::SUPPORTED_VERSIONS.get(version?).copied());
         // The marks of the search belong to the version that was searched.
         let found = self
@@ -1135,9 +1167,31 @@ impl Tab {
             (filter.mc_version, filter.spawn_point) = (mc_version?, false);
             Some(MapView::new(ctx, seed, &SeedInfo::default(), &filter))
         });
-        if let Some(map) = map {
+        if let Some(mut map) = map {
+            map.follows_version = follows_version;
             self.map = Some(map);
             self.map_open = true;
+            self.opened = true;
+        }
+    }
+
+    fn has_found(&self, seed: i64) -> bool {
+        self.run.as_ref().is_some_and(|run| {
+            let results = run.shared.results.lock().unwrap();
+            results.iter().any(|found| found.seed == seed)
+        })
+    }
+
+    /// Puts the first found seed on the map without turning to the map or showing a hidden one.
+    fn open_first(&mut self, ctx: &egui::Context) {
+        let open = self.map_open || self.map.is_none();
+        let first = self.run.as_ref().and_then(|run| {
+            let results = run.shared.results.lock().unwrap();
+            Some((results.first()?.seed, run.filter.mc_version))
+        });
+        if let Some((seed, mc_version)) = first {
+            self.inspect(ctx, seed, Some(mc_version));
+            (self.map_open, self.opened) = (open, false);
         }
     }
 
@@ -1149,10 +1203,10 @@ impl Tab {
         }
         let first = self.run.as_ref().and_then(|run| {
             let results = run.shared.results.lock().unwrap();
-            results.first().map(|found| found.seed)
+            Some((results.first()?.seed, run.filter.mc_version))
         });
-        if let Some(seed) = first {
-            self.inspect(ctx, seed, None);
+        if let Some((seed, mc_version)) = first {
+            self.inspect(ctx, seed, Some(mc_version));
         }
     }
 
@@ -1229,6 +1283,8 @@ enum Action {
     Ask(Question),
     Palette,
     GoTo(i64),
+    Show(Screen),
+    TextSize(f32),
     CopyCode,
     CopySeeds,
     ResetFilters,
@@ -1250,7 +1306,7 @@ enum CollectionAction {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-        apply_theme(&cc.egui_ctx);
+        apply_theme(&cc.egui_ctx, false);
         let mut app = App {
             tabs: Vec::new(),
             active: 0,
@@ -1259,6 +1315,11 @@ impl App {
             collections_open: false,
             filters_open: true,
             seeds_open: true,
+            size: Size::Wide,
+            large_controls: false,
+            touched: false,
+            drawer_open: false,
+            screen: Screen::Filters,
             filter_query: String::new(),
             recent: Vec::new(),
             prompt: None,
@@ -1481,6 +1542,9 @@ impl App {
     fn act(&mut self, action: Action) {
         match action {
             Action::New => self.new_tab(),
+            Action::Show(screen) => self.screen = screen,
+            Action::TextSize(size) => self.ctx.set_zoom_factor(size),
+            Action::ToggleMap if self.size == Size::Narrow => self.screen = Screen::Map,
             Action::ToggleMap => {
                 let ctx = self.ctx.clone();
                 self.tabs[self.active].toggle_map(&ctx);
@@ -1507,11 +1571,15 @@ impl App {
                 let ctx = self.ctx.clone();
                 let tab = &mut self.tabs[self.active];
                 if !tab.running() {
+                    let own_seed = tab.map.as_ref().is_some_and(|map| !tab.has_found(map.seed));
                     tab.start(&ctx, self.threads);
-                    tab.show_first = tab.message.is_empty();
+                    tab.show_first = tab.message.is_empty() && !own_seed;
                     // A problem with the filters is shown in their panel.
-                    self.filters_open |= !tab.message.is_empty();
-                    self.seeds_open |= tab.message.is_empty();
+                    let started = tab.message.is_empty();
+                    self.filters_open |= !started;
+                    self.seeds_open |= started;
+                    self.drawer_open = !started && self.size == Size::Medium;
+                    self.screen = if started { Screen::Seeds } else { Screen::Filters };
                 }
             }
             Action::Stop => {
@@ -1535,7 +1603,12 @@ impl App {
             },
             Action::CopySeeds => self.ctx.copy_text(self.tabs[self.active].seeds_text(false)),
             Action::ResetFilters => self.tabs[self.active].filter = default_filter(),
-            Action::ToggleFilters => self.filters_open = !self.filters_open,
+            Action::ToggleFilters => match self.size {
+                Size::Wide => self.filters_open = !self.filters_open,
+                Size::Medium => self.drawer_open = !self.drawer_open,
+                Size::Narrow => self.screen = self.screen.toggled(Screen::Filters),
+            },
+            Action::ToggleSeeds if self.size == Size::Narrow => self.screen = self.screen.toggled(Screen::Seeds),
             Action::ToggleSeeds => self.seeds_open = !self.seeds_open,
             Action::Help(help) => self.help = Some(help),
             Action::ExportSeeds => {
@@ -1660,110 +1733,125 @@ impl App {
     fn collections_ui(&mut self, ctx: &egui::Context) {
         let mut open = self.collections_open;
         let mut action = None;
-        egui::Window::new("\u{2605} Collections")
-            .open(&mut open)
-            .default_size([640.0, 420.0])
-            .show(ctx, |ui| {
-                if self.collections.is_empty() {
-                    ui.weak("Keep seeds here with the star next to a found seed, or start an empty collection.");
-                }
-                ui.horizontal_wrapped(|ui| {
-                    for (index, collection) in self.collections.iter().enumerate() {
-                        let text = format!("{} ({})", collection.name, collection.seeds.len());
-                        if ui.selectable_label(index == self.collection, text).clicked() {
-                            self.collection = index;
-                            self.confirm_delete = false;
-                        }
+        let narrow = self.size == Size::Narrow;
+        let screen = ctx.screen_rect();
+        let mut window = egui::Window::new("Collections")
+            .title_bar(false)
+            .frame(egui::Frame::window(&ctx.style()).inner_margin(12));
+        window = if narrow {
+            let room = screen.size() - egui::vec2(26.0, 26.0);
+            window.fixed_pos(screen.min).fixed_size(room)
+        } else {
+            let size = egui::vec2(
+                560.0_f32.min(screen.width() - 60.0),
+                440.0_f32.min(screen.height() - 120.0),
+            );
+            window.default_size(size).default_pos(screen.center() - size / 2.0)
+        };
+        window.show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("Collections").strong().color(BRIGHT));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if shell::quiet_button(ui, true, "\u{00D7}")
+                        .on_hover_text("Close")
+                        .clicked()
+                    {
+                        open = false;
                     }
-                    if ui.button("+ New").clicked() {
-                        self.collections.push(new_collection(&self.collections));
-                        self.collection = self.collections.len() - 1;
+                });
+            });
+            if self.collections.is_empty() {
+                ui.weak("Keep seeds here from the menu of a found seed, or start an empty collection.");
+            }
+            ui.horizontal_wrapped(|ui| {
+                for (index, collection) in self.collections.iter().enumerate() {
+                    let text = format!("{} ({})", collection.name, collection.seeds.len());
+                    if ui.selectable_label(index == self.collection, text).clicked() {
+                        self.collection = index;
                         self.confirm_delete = false;
                     }
-                });
-                self.collection = self.collection.min(self.collections.len().saturating_sub(1));
-                let Some(collection) = self.collections.get_mut(self.collection) else {
-                    return;
-                };
-                ui.separator();
-                let mut delete = false;
-                ui.horizontal(|ui| {
-                    ui.label("Name");
-                    ui.add(egui::TextEdit::singleline(&mut collection.name).desired_width(180.0));
-                    if ui
-                        .add_enabled(!collection.seeds.is_empty(), egui::Button::new("Copy all"))
-                        .clicked()
-                    {
-                        ctx.copy_text(collection.to_text());
-                    }
-                    if ui
-                        .button("Import")
-                        .on_hover_text("Add the seeds of a text or CSV file")
-                        .clicked()
-                    {
-                        action = Some(CollectionAction::Import);
-                    }
-                    if ui
-                        .add_enabled(!collection.seeds.is_empty(), egui::Button::new("Export"))
-                        .on_hover_text("Write the seeds to a text or CSV file")
-                        .clicked()
-                    {
-                        action = Some(CollectionAction::Export);
-                    }
-                    let text = if self.confirm_delete {
-                        egui::RichText::new("Really delete?").color(DANGER)
-                    } else {
-                        egui::RichText::new("Delete")
-                    };
-                    if ui.button(text).clicked() {
-                        // An empty collection goes at once; one with seeds asks first.
-                        delete = self.confirm_delete || collection.seeds.is_empty();
-                        self.confirm_delete = !delete;
-                    }
-                });
-                ui.separator();
-                let mut remove = None;
-                let row_height = ui.spacing().interact_size.y + 8.0;
-                let rows = collection.seeds.len();
-                egui::ScrollArea::both()
-                    .auto_shrink(false)
-                    .show_rows(ui, row_height, rows, |ui, rows| {
-                        for index in rows {
-                            let entry = &mut collection.seeds[index];
-                            card().inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| {
-                                ui.horizontal(|ui| {
-                                    if ui.button("Copy").on_hover_text("Copy this seed").clicked() {
-                                        ctx.copy_text(entry.seed.to_string());
-                                    }
-                                    if ui.button("Map").on_hover_text("Show the biome map").clicked() {
-                                        action = Some(CollectionAction::Map(entry.seed, entry.version));
-                                    }
-                                    if ui
-                                        .button("\u{00D7}")
-                                        .on_hover_text("Remove from the collection")
-                                        .clicked()
-                                    {
-                                        remove = Some(index);
-                                    }
-                                    ui.label(egui::RichText::new(format!("{:>20}", entry.seed)).monospace().strong());
-                                    ui.weak(version_name(entry.version));
-                                    ui.add(
-                                        egui::TextEdit::singleline(&mut entry.note)
-                                            .hint_text("note")
-                                            .desired_width(160.0),
-                                    );
-                                    ui.label(&entry.details);
-                                });
-                            });
-                        }
-                    });
-                if let Some(index) = remove {
-                    collection.seeds.remove(index);
                 }
-                if delete {
-                    self.collections.remove(self.collection);
+                if ui.button("+ New").clicked() {
+                    self.collections.push(new_collection(&self.collections));
+                    self.collection = self.collections.len() - 1;
+                    self.confirm_delete = false;
                 }
             });
+            self.collection = self.collection.min(self.collections.len().saturating_sub(1));
+            let Some(collection) = self.collections.get_mut(self.collection) else {
+                return;
+            };
+            ui.separator();
+            let mut delete = false;
+            ui.horizontal_wrapped(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut collection.name)
+                        .hint_text("Name")
+                        .margin(egui::vec2(8.0, if is_touch(ui) { 12.0 } else { 4.0 }))
+                        .desired_width(180.0),
+                );
+                if ui
+                    .add_enabled(!collection.seeds.is_empty(), egui::Button::new("Copy all"))
+                    .clicked()
+                {
+                    ctx.copy_text(collection.to_text());
+                }
+                if ui
+                    .button("Import")
+                    .on_hover_text("Add the seeds of a text or CSV file")
+                    .clicked()
+                {
+                    action = Some(CollectionAction::Import);
+                }
+                if ui
+                    .add_enabled(!collection.seeds.is_empty(), egui::Button::new("Export"))
+                    .on_hover_text("Write the seeds to a text or CSV file")
+                    .clicked()
+                {
+                    action = Some(CollectionAction::Export);
+                }
+                let text = if self.confirm_delete {
+                    egui::RichText::new("Really delete?").color(DANGER)
+                } else {
+                    egui::RichText::new("Delete")
+                };
+                if ui.button(text).clicked() {
+                    // An empty collection goes at once; one with seeds asks first.
+                    delete = self.confirm_delete || collection.seeds.is_empty();
+                    self.confirm_delete = !delete;
+                }
+            });
+            ui.separator();
+            let mut remove = None;
+            let rows = collection.seeds.len();
+            // The window can be narrower than the program's, so its own width decides.
+            let stacked = ui.available_width() < 420.0;
+            let row_height = if stacked { 112.0 } else { 52.0 };
+            ui.spacing_mut().item_spacing.y = 6.0;
+            egui::ScrollArea::vertical()
+                .auto_shrink(false)
+                .show_rows(ui, row_height, rows, |ui, rows| {
+                    for index in rows {
+                        let entry = &mut collection.seeds[index];
+                        let then = shell::collection_card(ui, entry, row_height, stacked);
+                        match then {
+                            Some(shell::CardAction::Map) => {
+                                action = Some(CollectionAction::Map(entry.seed, entry.version));
+                                // The window would cover the map.
+                                open = !narrow;
+                            }
+                            Some(shell::CardAction::Remove) => remove = Some(index),
+                            None => {}
+                        }
+                    }
+                });
+            if let Some(index) = remove {
+                collection.seeds.remove(index);
+            }
+            if delete {
+                self.collections.remove(self.collection);
+            }
+        });
         self.collections_open = open;
         let collection = self.collection;
         match action {
@@ -1796,7 +1884,20 @@ impl App {
 
     /// One frame of the self test: start, search, map, each ending with a screenshot.
     fn self_test_step(&mut self, ctx: &egui::Context) -> Result<(), String> {
-        const NAMES: [&str; 4] = ["1-start", "2-results", "3-map", "4-reopened"];
+        const NAMES: [&str; 8] = [
+            "1-start",
+            "2-results",
+            "3-map",
+            "4-reopened",
+            "5-phone-filters",
+            "6-phone-map",
+            "7-phone-seeds",
+            "8-tablet",
+        ];
+        let size = |width, height| {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(width, height)));
+        };
         ctx.request_repaint();
         let shot = ctx.input(|i| {
             i.events.iter().find_map(|event| match event {
@@ -1834,6 +1935,14 @@ impl App {
             return Ok(());
         }
         let Some(image) = shot else { return Ok(()) };
+        let expected = match test.step / 2 {
+            0..=3 => Size::Wide,
+            4..=6 => Size::Narrow,
+            _ => Size::Medium,
+        };
+        if self.size != expected {
+            return Err(format!("the window is {:?} instead of {expected:?}", self.size));
+        }
         save_png(&test.dir.join(format!("{}.png", NAMES[test.step / 2])), &image)?;
         // The title bar and the bottom of the filter panel must be dark on every system.
         for (x, y) in [(image.width() / 2, 4), (4, image.height() - 4)] {
@@ -1891,6 +2000,16 @@ impl App {
                     return Err("the reopened workspace differs from the saved one".into());
                 }
             }
+            8 => {
+                size(390.0, 700.0);
+                self.screen = Screen::Filters;
+            }
+            10 => self.screen = Screen::Map,
+            12 => self.screen = Screen::Seeds,
+            14 => {
+                size(820.0, 700.0);
+                self.drawer_open = true;
+            }
             _ => self.finish_self_test(ctx, Ok(())),
         }
         Ok(())
@@ -1918,73 +2037,21 @@ impl eframe::App for App {
             || self.palette.is_some()
             || self.help.is_some();
         let mut action = if asking { None } else { self.shortcuts(ctx) };
-        let bar = |fill, x, y| {
-            egui::Frame::new()
-                .fill(fill)
-                .inner_margin(egui::Margin::symmetric(x, y))
-        };
-        egui::TopBottomPanel::top("menu")
-            .frame(bar(BAR, 10, 3))
-            .show_separator_line(false)
-            .show(ctx, |ui| action = self.menu_ui(ctx, ui).or(action));
-        egui::TopBottomPanel::top("tabs")
-            .frame(bar(BAR, 0, 0))
-            .show(ctx, |ui| action = self.tabs_ui(ui).or(action));
-        egui::TopBottomPanel::bottom("status")
-            .exact_height(24.0)
-            .frame(bar(BAR, 12, 0))
-            .show(ctx, |ui| self.tabs[self.active].status_ui(ui));
-
+        self.fit(ctx);
         let tab = &mut self.tabs[self.active];
-        if tab.show_first {
-            if tab.map.is_none() {
-                tab.toggle_map(ctx);
-            }
-            tab.show_first = tab.map.is_none();
+        if std::mem::take(&mut tab.opened) {
+            self.screen = Screen::Map;
+            tab.show_first = false;
         }
-        let running = tab.running();
-        let query = &mut self.filter_query;
-        egui::SidePanel::left("filters")
-            .resizable(true)
-            .default_width(310.0)
-            .min_width(260.0)
-            // Leave room for the map.
-            .max_width((ctx.available_rect().width() - 320.0).max(260.0))
-            .frame(bar(CARD, 0, 0))
-            .show_animated(ctx, self.filters_open, |ui| {
-                bar(CARD, 12, 10).show(ui, |ui| action = tab.search_ui(ui).or(action));
-                ui.separator();
-                egui::Frame::new()
-                    .inner_margin(egui::Margin::symmetric(12, 4))
-                    .show(ui, |ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(query)
-                                .hint_text("Find a filter")
-                                .margin(egui::vec2(8.0, 4.0))
-                                .desired_width(f32::INFINITY),
-                        );
-                    });
-                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    ui.push_id(tab.id, |ui| {
-                        ui.add_enabled_ui(!running, |ui| tab.filters_ui(ui, query));
-                    });
-                    ui.add_space(12.0);
-                });
-            });
-        let collections = &mut self.collections;
-        egui::TopBottomPanel::bottom("seeds")
-            .resizable(true)
-            .default_height(210.0)
-            .min_height(90.0)
-            .max_height((ctx.available_rect().height() - 160.0).max(90.0))
-            .frame(bar(CARD, 12, 6))
-            .show_animated(ctx, self.seeds_open, |ui| {
-                action = tab.seeds_ui(ui, collections).or(action);
-                ui.allocate_space(ui.available_size());
-            });
-        egui::CentralPanel::default()
-            .frame(bar(BACKGROUND, 0, 0))
-            .show(ctx, |ui| action = self.center_ui(ctx, ui).or(action));
+        if tab.show_first && tab.found() > 0 {
+            tab.show_first = false;
+            tab.open_first(ctx);
+        }
+        action = match self.size {
+            Size::Narrow => self.narrow_ui(ctx),
+            _ => self.panels_ui(ctx),
+        }
+        .or(action);
         action = self.palette_ui(ctx).or(action);
         if let Some(action) = action {
             self.act(action);
@@ -2022,7 +2089,7 @@ impl eframe::App for App {
         if let Some(notice) = &self.notice {
             let mut close = false;
             modal(ctx, "notice").show(ctx, |ui| {
-                ui.set_width(380.0);
+                ui.set_width(sizes::dialog_width(ctx, 380.0));
                 ui.label(notice);
                 ui.add_space(8.0);
                 close = ui.button("OK").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
@@ -2072,7 +2139,7 @@ fn options() -> eframe::NativeOptions {
     eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280.0, 860.0])
-            .with_min_inner_size([700.0, 400.0]),
+            .with_min_inner_size([320.0, 320.0]),
         ..Default::default()
     }
 }
