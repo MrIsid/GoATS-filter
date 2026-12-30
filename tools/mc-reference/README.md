@@ -25,6 +25,14 @@ fortress can attempt to generate, and whether the game put one there (`locate st
 - `cargo run --release --example structure_candidates -- 21 SEED... > candidates.tsv` lists the positions.
 - `structure_probe.py SERVER_JAR candidates.tsv OUT_TSV --java JAVA --jobs N` asks the server about each.
 
+## world_probe.py (spawn and strongholds)
+
+`tests/reference/world.tsv` records the world spawn and the stronghold nearest to the origin for
+16 seeds on 1.21.1, 1.21.4 and 26.4.1.
+
+- `world_probe.py SERVER_JAR OUT_TSV --java JAVA --jobs N -- SEED...` records them from the server.
+- `cargo run --release --example world_points -- 21 SEED...` prints the model's values.
+
 ## Run.template (1.18.2 to 1.20.4, 26.4.1)
 
 The older rows were recorded by calling the game's chunk generator directly:
