@@ -6,12 +6,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use theme::theme;
 
 mod forecast;
 mod icons;
 mod map;
 mod shell;
 mod sizes;
+mod theme;
 mod title_bar;
 mod workspace;
 
@@ -30,6 +32,7 @@ const SESSION_KEY: &str = "session";
 const COLLECTIONS_KEY: &str = "collections";
 const RECENT_KEY: &str = "recent_files";
 const PANELS_KEY: &str = "panels";
+const THEME_KEY: &str = "theme";
 /// The ending of workspace files.
 const EXTENSION: &str = "goats";
 const FIRST_VERSION: i64 = 7;
@@ -278,21 +281,7 @@ fn describe(info: &SeedInfo, filter: &Filter) -> String {
     parts.join("   ")
 }
 
-const ACCENT: egui::Color32 = egui::Color32::from_rgb(78, 190, 128);
-const DANGER: egui::Color32 = egui::Color32::from_rgb(224, 92, 92);
-const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(24, 24, 26);
-/// Panels beside the map.
-const CARD: egui::Color32 = egui::Color32::from_rgb(31, 31, 34);
-/// The menu, tab and status bars.
-const BAR: egui::Color32 = egui::Color32::from_rgb(37, 37, 41);
-const CONTROL: egui::Color32 = egui::Color32::from_rgb(52, 52, 57);
-/// Lines between panels.
-const LINE: egui::Color32 = egui::Color32::from_rgb(58, 58, 64);
-const FAINT: egui::Color32 = egui::Color32::from_rgb(140, 140, 148);
-const TEXT: egui::Color32 = egui::Color32::from_rgb(200, 200, 206);
-const BRIGHT: egui::Color32 = egui::Color32::from_rgb(236, 236, 240);
-
-/// The window's look: neutral greys, one accent colour, short animations.
+/// The window's look: the colours of the chosen theme, short animations.
 /// "touch" makes everything large enough for a finger.
 fn apply_theme(ctx: &egui::Context, touch: bool) {
     use egui::{Color32, CornerRadius, FontId, Stroke, TextStyle};
@@ -323,37 +312,49 @@ fn apply_theme(ctx: &egui::Context, touch: bool) {
     }
 
     let v = &mut style.visuals;
-    *v = egui::Visuals::dark();
-    v.panel_fill = BACKGROUND;
-    v.window_fill = CARD;
-    v.window_stroke = Stroke::new(1.0_f32, LINE);
-    v.extreme_bg_color = Color32::from_rgb(20, 20, 22);
-    v.faint_bg_color = Color32::from_rgb(28, 28, 31);
-    v.selection.bg_fill = ACCENT.gamma_multiply(0.25);
-    v.selection.stroke = Stroke::new(1.0_f32, ACCENT);
-    v.hyperlink_color = ACCENT;
+    let colors = theme();
+    *v = if colors.dark {
+        egui::Visuals::dark()
+    } else {
+        egui::Visuals::light()
+    };
+    v.panel_fill = theme().background;
+    v.window_fill = theme().card;
+    v.window_stroke = Stroke::new(1.0_f32, theme().line);
+    v.extreme_bg_color = colors.field;
+    v.faint_bg_color = colors.background.lerp_to_gamma(colors.card, 0.5);
+    v.selection.bg_fill = theme().accent.gamma_multiply(0.25);
+    v.selection.stroke = Stroke::new(1.0_f32, theme().accent);
+    v.hyperlink_color = theme().accent;
     v.window_corner_radius = CornerRadius::same(8);
     v.menu_corner_radius = CornerRadius::same(6);
-    let hover = Color32::from_rgb(66, 66, 72);
+    let raised = |by: f32| colors.control.lerp_to_gamma(colors.text, by);
+    let hover = raised(0.1);
     for (widget, fill, outline) in [
-        (&mut v.widgets.noninteractive, CARD, LINE),
-        (&mut v.widgets.inactive, CONTROL, Color32::TRANSPARENT),
-        (&mut v.widgets.hovered, hover, Color32::from_rgb(90, 90, 98)),
-        (&mut v.widgets.active, Color32::from_rgb(76, 76, 83), ACCENT),
-        (&mut v.widgets.open, hover, Color32::from_rgb(90, 90, 98)),
+        (&mut v.widgets.noninteractive, theme().card, theme().line),
+        (&mut v.widgets.inactive, theme().control, Color32::TRANSPARENT),
+        (&mut v.widgets.hovered, hover, raised(0.26)),
+        (&mut v.widgets.active, raised(0.16), theme().accent),
+        (&mut v.widgets.open, hover, raised(0.26)),
     ] {
         widget.corner_radius = CornerRadius::same(4);
         widget.bg_fill = fill;
         widget.weak_bg_fill = fill;
         widget.bg_stroke = Stroke::new(1.0_f32, outline);
-        widget.fg_stroke = Stroke::new(1.0_f32, TEXT);
+        widget.fg_stroke = Stroke::new(1.0_f32, theme().text);
         widget.expansion = 0.0;
     }
-    v.widgets.hovered.fg_stroke.color = BRIGHT;
+    v.widgets.hovered.fg_stroke.color = theme().bright;
     // Text is read, not selected; seeds have Copy buttons.
     style.interaction.selectable_labels = false;
-    // Always dark: without this the window follows the system and turns white on a light desktop.
-    ctx.set_theme(egui::Theme::Dark);
+    // The theme chosen here, whatever the system prefers.
+    let (own, system) = if colors.dark {
+        (egui::Theme::Dark, egui::SystemTheme::Dark)
+    } else {
+        (egui::Theme::Light, egui::SystemTheme::Light)
+    };
+    ctx.set_theme(own);
+    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(system));
     ctx.all_styles_mut(|s| *s = style.clone());
 }
 
@@ -372,10 +373,16 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     if ui.is_rect_visible(rect) {
         let how_on = ui.ctx().animate_bool_responsive(response.id, *on);
         let enabled = ui.is_enabled();
-        let track = if enabled {
-            CONTROL.lerp_to_gamma(ACCENT, how_on)
+        // On a light theme the white knob needs a darker track.
+        let off = if theme().dark {
+            theme().control
         } else {
-            CONTROL.gamma_multiply(0.5)
+            theme().control.lerp_to_gamma(theme().faint, 0.45)
+        };
+        let track = if enabled {
+            off.lerp_to_gamma(theme().accent, how_on)
+        } else {
+            theme().control.gamma_multiply(0.5)
         };
         let radius = rect.height() / 2.0;
         ui.painter().rect_filled(rect, radius, track);
@@ -405,12 +412,16 @@ fn menu_item(ui: &mut egui::Ui, selected: bool, text: &str) -> egui::Response {
     if ui.is_rect_visible(rect) {
         let hover = ui.ctx().animate_bool_responsive(response.id, response.hovered());
         let fill = if selected {
-            ACCENT.gamma_multiply(0.22)
+            theme().accent.gamma_multiply(0.22)
         } else {
-            CARD.lerp_to_gamma(CONTROL, hover)
+            theme().card.lerp_to_gamma(theme().control, hover)
         };
         ui.painter().rect_filled(rect, 6.0, fill);
-        let color = if selected { ACCENT } else { ui.visuals().text_color() };
+        let color = if selected {
+            theme().accent
+        } else {
+            ui.visuals().text_color()
+        };
         let left = rect.left_center() + egui::vec2(12.0, 0.0);
         ui.painter()
             .text(left, egui::Align2::LEFT_CENTER, text, font.clone(), color);
@@ -463,9 +474,10 @@ fn primary_button(ui: &mut egui::Ui, text: &str, color: egui::Color32) -> egui::
     let hover = ui.ctx().animate_bool_responsive(response.id, response.hovered());
     let color = ui
         .ctx()
-        .animate_value_with_time(response.id.with("hue"), f32::from(color == DANGER), 0.15);
-    let color = ACCENT
-        .lerp_to_gamma(DANGER, color)
+        .animate_value_with_time(response.id.with("hue"), f32::from(color == theme().danger), 0.15);
+    let color = theme()
+        .accent
+        .lerp_to_gamma(theme().danger, color)
         .lerp_to_gamma(egui::Color32::WHITE, 0.12 * hover);
     let rect = if response.is_pointer_button_down_on() {
         rect.shrink(1.0)
@@ -478,7 +490,7 @@ fn primary_button(ui: &mut egui::Ui, text: &str, color: egui::Color32) -> egui::
         egui::Align2::CENTER_CENTER,
         text,
         egui::FontId::proportional(14.5),
-        egui::Color32::from_rgb(12, 20, 15),
+        theme().on_accent,
     );
     response
 }
@@ -1297,6 +1309,7 @@ enum Action {
     OpenFilter(&'static str),
     Show(Screen),
     TextSize(f32),
+    Theme(usize),
     CopyCode,
     CopySeeds,
     ResetFilters,
@@ -1347,6 +1360,10 @@ impl App {
             self_test: None,
         };
         if let Some(storage) = cc.storage {
+            if let Some(index) = storage.get_string(THEME_KEY).and_then(|name| theme::by_name(&name)) {
+                theme::choose(index);
+                apply_theme(&cc.egui_ctx, false);
+            }
             if let Some(threads) = storage.get_string(THREADS_KEY).and_then(|t| t.parse().ok()) {
                 app.threads = usize::clamp(threads, 1, cores.max(1));
             }
@@ -1556,6 +1573,10 @@ impl App {
             Action::New => self.new_tab(),
             Action::Show(screen) => self.screen = screen,
             Action::TextSize(size) => self.ctx.set_zoom_factor(size),
+            Action::Theme(index) => {
+                theme::choose(index);
+                apply_theme(&self.ctx, self.large_controls);
+            }
             Action::ToggleMap if self.size == Size::Narrow => self.screen = Screen::Map,
             Action::ToggleMap => {
                 let ctx = self.ctx.clone();
@@ -1784,7 +1805,7 @@ impl App {
         };
         window.show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("Collections").strong().color(BRIGHT));
+                ui.label(egui::RichText::new("Collections").strong().color(theme().bright));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if shell::quiet_button(ui, true, "\u{00D7}")
                         .on_hover_text("Close")
@@ -1795,7 +1816,8 @@ impl App {
                 });
             });
             if self.collections.is_empty() {
-                ui.weak("Keep seeds here from the menu of a found seed, or start an empty collection.");
+                let hint = "Keep seeds here from the menu of a found seed, or start an empty collection.";
+                ui.label(egui::RichText::new(hint).color(theme().faint));
             }
             ui.horizontal_wrapped(|ui| {
                 for (index, collection) in self.collections.iter().enumerate() {
@@ -1845,7 +1867,7 @@ impl App {
                     action = Some(CollectionAction::Export);
                 }
                 let text = if self.confirm_delete {
-                    egui::RichText::new("Really delete?").color(DANGER)
+                    egui::RichText::new("Really delete?").color(theme().danger)
                 } else {
                     egui::RichText::new("Delete")
                 };
@@ -2149,6 +2171,7 @@ impl eframe::App for App {
         }
         storage.set_string(SESSION_KEY, self.session());
         storage.set_string(COLLECTIONS_KEY, workspace::collections_to_json(&self.collections));
+        storage.set_string(THEME_KEY, theme().name.to_string());
         storage.set_string(THREADS_KEY, self.threads.to_string());
         let recent: Vec<_> = self.recent.iter().map(|path| path.to_string_lossy()).collect();
         storage.set_string(RECENT_KEY, recent.join("\n"));
@@ -2209,6 +2232,8 @@ pub fn self_test(dir: &std::path::Path) -> Result<(), String> {
         options,
         Box::new(|cc| {
             let mut app = App::new(cc);
+            theme::choose(0);
+            apply_theme(&cc.egui_ctx, false);
             app.tabs = vec![Tab::new(1)];
             app.active = 0;
             app.collections.clear();

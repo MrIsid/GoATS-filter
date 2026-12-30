@@ -1,5 +1,6 @@
 //! The map of a found seed: biomes drawn tile by tile around a movable view, with structure icons.
 
+use super::theme::theme;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex};
@@ -707,8 +708,8 @@ impl MapView {
         ui.spacing_mut().button_padding = egui::Vec2::splat(10.0);
         let framed = |button: egui::Button<'static>| {
             button
-                .fill(super::CARD)
-                .stroke(egui::Stroke::new(1.0_f32, super::LINE))
+                .fill(theme().card)
+                .stroke(egui::Stroke::new(1.0_f32, theme().line))
                 .min_size(egui::vec2(44.0, 44.0))
         };
         let sign = |text: &str| framed(egui::Button::new(egui::RichText::new(text).size(20.0)));
@@ -825,7 +826,7 @@ impl MapView {
         self.request(view);
 
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, super::BACKGROUND);
+        painter.rect_filled(rect, 0.0, theme().background);
         // Coarser tiles first, as a stand-in until the right ones arrive.
         let current = self.scale();
         let nether = self.nether;
@@ -893,7 +894,7 @@ impl MapView {
                     at,
                     icon_size * 0.72,
                     egui::Color32::from_black_alpha(150),
-                    egui::Stroke::new(2.0_f32, super::ACCENT),
+                    egui::Stroke::new(2.0_f32, theme().accent),
                 );
             }
             if self.selected == Some(*marker) {
@@ -1081,19 +1082,19 @@ impl MapView {
             ui.spacing_mut().interact_size.y = 18.0;
             ui.horizontal_wrapped(|ui| {
                 ui.monospace(format!("{x}, {z}"));
-                ui.weak("\u{00B7}");
-                ui.weak(format!("Chunk {}, {}", x >> 4, z >> 4));
-                ui.weak("\u{00B7}");
+                faint(ui, "\u{00B7}");
+                faint(ui, format!("Chunk {}, {}", x >> 4, z >> 4));
+                faint(ui, "\u{00B7}");
                 if self.nether {
-                    ui.weak(format!("Overworld {}, {}", x * 8, z * 8));
+                    faint(ui, format!("Overworld {}, {}", x * 8, z * 8));
                 } else {
-                    ui.weak(format!("Nether {}, {}", x >> 3, z >> 3));
+                    faint(ui, format!("Nether {}, {}", x >> 3, z >> 3));
                 }
                 if let (Some(spawn), false) = (self.spawn, self.nether) {
                     if marker.kind != Kind::Spawn {
                         let distance = ((x - spawn.x) as f64).hypot((z - spawn.z) as f64);
-                        ui.weak("\u{00B7}");
-                        ui.weak(format!("{distance:.0} blocks from spawn"));
+                        faint(ui, "\u{00B7}");
+                        faint(ui, format!("{distance:.0} blocks from spawn"));
                     }
                 }
             });
@@ -1111,19 +1112,19 @@ impl MapView {
                     ];
                     for (name, count) in items {
                         if count > 0 {
-                            ui.label(egui::RichText::new(format!("{count} {name}")).color(super::ACCENT));
+                            ui.label(egui::RichText::new(format!("{count} {name}")).color(theme().accent));
                         }
                     }
-                    ui.weak("+ heart of the sea")
+                    faint(ui, "+ heart of the sea")
                         .on_hover_text("Only these items are calculated; the chest also holds other loot.");
                 });
             }
             match self.chests.as_ref().map(|(_, _, chests)| chests) {
                 Some(Chests::OtherVersion) => {
-                    ui.weak("Chest contents are calculated for Minecraft 1.21 only.");
+                    faint(ui, "Chest contents are calculated for Minecraft 1.21 only.");
                 }
                 Some(Chests::Beached) => {
-                    ui.weak("A ship on a beach: its chests are not calculated.");
+                    faint(ui, "A ship on a beach: its chests are not calculated.");
                 }
                 Some(Chests::Found(chests)) => {
                     // A full chest is long: it scrolls rather than push the map out of a small window.
@@ -1140,20 +1141,20 @@ impl MapView {
                                         .on_hover_text(format!("At {}, {}", chest.pos.x, chest.pos.z));
                                     for stack in &chest.items {
                                         let text = format!("{} {}", stack.count, item_name(stack));
-                                        ui.label(egui::RichText::new(text).color(super::ACCENT));
+                                        ui.label(egui::RichText::new(text).color(theme().accent));
                                     }
                                 });
                             }
                         });
                     ui.horizontal_wrapped(|ui| {
                         if self.mc_version >= mc::MC_1_21_11 {
-                            ui.weak("As in Minecraft 1.21.11.");
+                            faint(ui, "As in Minecraft 1.21.11.");
                         } else {
-                            ui.weak("As in Minecraft 1.21 to 1.21.4.")
+                            faint(ui, "As in Minecraft 1.21 to 1.21.4.")
                                 .on_hover_text("Later releases changed these loot tables: pick 1.21.11 for them.");
                         }
                         if marker.kind == Kind::RuinedPortal {
-                            ui.weak("Likely contents: a portal buried in a cave can hold others.");
+                            faint(ui, "Likely contents: a portal buried in a cave can hold others.");
                         }
                     });
                 }
@@ -1231,4 +1232,9 @@ fn tp_command(mc_version: i32, nether: bool, x: i32, z: i32) -> String {
     } else {
         format!("/execute in minecraft:overworld run tp @s {x} ~ {z}")
     }
+}
+
+/// Less important text, in a colour that stays readable in every theme.
+fn faint(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
+    ui.label(egui::RichText::new(text).color(theme().faint))
 }
