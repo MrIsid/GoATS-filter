@@ -556,6 +556,7 @@ impl Tab {
         if !self.message.is_empty() {
             ui.colored_label(DANGER, &self.message);
         }
+        self.forecast_ui(ui);
         action
     }
 
@@ -815,6 +816,9 @@ impl Tab {
             short_time(elapsed)
         );
         ui.label(RichText::new(figures).small().color(FAINT));
+        if let Some((name, time)) = self.time_left() {
+            ui.label(RichText::new(format!("{name} {time}")).small().color(FAINT));
+        }
         ui.add_space(4.0);
         let version = version_number(run.filter.mc_version).unwrap_or(LAST_VERSION);
         let results = run.shared.results.lock().unwrap();
@@ -888,6 +892,7 @@ impl Tab {
     /// The bar along the bottom: the search on the left, the place under the pointer on the right.
     pub fn status_ui(&mut self, ui: &mut egui::Ui) {
         let running = self.running();
+        let left = self.time_left();
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 16.0;
             let figure = |ui: &mut egui::Ui, name: &str, value: String| {
@@ -916,6 +921,9 @@ impl Tab {
                     figure(ui, "Checked", short_count(checked));
                     figure(ui, "Speed", format!("{}/s", short_count(checked / elapsed.max(0.001))));
                     figure(ui, "Time", short_time(elapsed));
+                    if let Some((name, time)) = left {
+                        figure(ui, name, time);
+                    }
                 }
                 None => {
                     ui.label(RichText::new("Ready").small().color(FAINT));

@@ -6,7 +6,7 @@ use crate::rng::{carver_rng, legacy_feature_rng, pick_weighted, xoroshiro_featur
 
 /// Piece layout of each ship type: 0 = full, 1 = back half only, 2 = front half only.
 /// The ten degraded variants behave like their intact counterparts.
-const TYPE_PIECES: [i32; 10] = [0, 0, 2, 1, 0, 2, 1, 0, 2, 1];
+pub(crate) const TYPE_PIECES: [i32; 10] = [0, 0, 2, 1, 0, 2, 1, 0, 2, 1];
 
 /// Rotation (0-3) and type (0-9) of the shipwreck starting at this position.
 pub fn ship_layout(seed: i64, pos: Pos) -> (usize, usize) {
