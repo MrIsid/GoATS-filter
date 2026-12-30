@@ -50,6 +50,19 @@ fn parse_args() -> Result<Args, String> {
 
 fn main() -> ExitCode {
     #[cfg(feature = "gui")]
+    if let Some(dir) = std::env::args().skip_while(|arg| arg != "--ui-self-test").nth(1) {
+        return match gui::self_test(std::path::Path::new(&dir)) {
+            Ok(()) => {
+                println!("Window self test passed; screenshots are in {dir}.");
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("Window self test failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    #[cfg(feature = "gui")]
     if std::env::args().len() == 1 {
         return match gui::run() {
             Ok(()) => ExitCode::SUCCESS,
