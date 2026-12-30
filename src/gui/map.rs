@@ -77,7 +77,7 @@ impl Kind {
         Kind::MagmaRavine,
     ];
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Kind::Spawn => "Spawn",
             Kind::Stronghold => "Stronghold",
@@ -412,7 +412,8 @@ impl MapView {
             .unwrap_or(256)
     }
 
-    fn receive(&mut self) {
+    /// Takes in what the threads have worked out since the last call.
+    pub fn receive(&mut self) {
         while let Ok(done) = self.results.try_recv() {
             match done {
                 Done::Biomes(job, biomes) => {
@@ -609,6 +610,49 @@ impl MapView {
         });
     }
 
+    /// Moves the view to a block of the dimension that is shown.
+    pub fn fly_to(&mut self, x: f32, z: f32) {
+        self.glide = egui::Vec2::ZERO;
+        self.flight = Some((egui::vec2(x, z), self.blocks_per_point.min(2.0)));
+    }
+
+    /// For each kind on the part of the map drawn so far, the one closest to spawn and its distance.
+    pub fn nearest(&self) -> Vec<(Kind, Pos, f32)> {
+        let Some(spawn) = self.spawn else { return Vec::new() };
+        let scale = if self.nether { 8.0 } else { 1.0 };
+        let mut best: HashMap<Kind, (Pos, f32)> = HashMap::new();
+        let areas = self
+            .areas
+            .iter()
+            .filter(|(job, _)| matches!(job, Job::Structures { nether, .. } if *nether == self.nether));
+        let strongholds = self.strongholds.iter().filter(|_| !self.nether);
+        // Lava pools and ravines are only known from the filters.
+        let found = self.found[usize::from(self.nether)].iter().copied();
+        let markers = found
+            .chain(areas.flat_map(|(_, markers)| markers.iter().copied()))
+            .chain(strongholds.map(|&pos| Marker {
+                kind: Kind::Stronghold,
+                pos,
+            }));
+        for Marker { kind, pos } in markers {
+            let away = (pos.x as f32 - spawn.x as f32 / scale).hypot(pos.z as f32 - spawn.z as f32 / scale);
+            if best.get(&kind).is_none_or(|(_, nearest)| away < *nearest) {
+                best.insert(kind, (pos, away));
+            }
+        }
+        let order = Kind::ALL.iter();
+        order
+            .filter_map(|kind| best.get(kind).map(|(pos, away)| (*kind, *pos, *away)))
+            .collect()
+    }
+
+    /// Shows a structure: moves there and opens its details.
+    pub fn show(&mut self, kind: Kind, pos: Pos) {
+        self.hidden.remove(&kind);
+        self.fly_to(pos.x as f32, pos.z as f32);
+        (self.selected, self.selected_at) = (Some(Marker { kind, pos }), Instant::now());
+    }
+
     fn fly_to_spawn(&mut self) {
         let spawn = self.spawn.unwrap_or_default();
         let spawn = egui::vec2(spawn.x as f32, spawn.z as f32);
@@ -702,10 +746,13 @@ impl MapView {
         let dt = ctx.input(|input| input.stable_dt).min(0.05);
         if let Some((center, zoom)) = self.flight {
             let step = 1.0 - (-14.0 * dt).exp();
+            let before = self.center;
             self.center += (center - self.center) * step;
             self.blocks_per_point *= (zoom / self.blocks_per_point).powf(step);
             let near = (center - self.center).length() < 0.5 * zoom && (zoom / self.blocks_per_point).ln().abs() < 0.01;
-            if near {
+            // Far from the origin the last steps are too small to change the position.
+            let stuck = self.center == before && (zoom / self.blocks_per_point).ln().abs() < 0.01;
+            if near || stuck {
                 (self.center, self.blocks_per_point) = (center, zoom);
                 self.flight = None;
             }

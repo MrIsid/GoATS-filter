@@ -13,15 +13,7 @@ use super::*;
 
 const REPOSITORY: &str = "https://github.com/MrIsid/GoATS-filter";
 
-/// What the small question window asks for.
-#[derive(Clone, Copy, PartialEq)]
-pub enum Question {
-    Seed,
-    Code,
-}
-
 pub struct Prompt {
-    question: Question,
     text: String,
     error: String,
 }
@@ -46,8 +38,34 @@ pub struct Look {
     pub version: i64,
     /// The form as it was at the start of the frame, for the summaries.
     pub filter: Filter,
-    /// The text in the search field, in lower case.
-    pub query: String,
+    /// The filter to switch on and open now.
+    pub open: Option<&'static str>,
+}
+
+/// Every filter, by the title of its row.
+const FILTERS: [&str; 14] = [
+    "Buried treasure",
+    "Shipwreck",
+    "Ruined portal",
+    "Village",
+    "Desert temple",
+    "Jungle temple",
+    "Lava pool",
+    "Magma ravine",
+    "Spawn point",
+    "Stronghold",
+    "Bastion",
+    "Fortress",
+    "End cage",
+    "Zero cycle tower",
+];
+
+/// "-272 528" or "-272, 528" as a place on the map.
+fn parse_place(text: &str) -> Option<(i32, i32)> {
+    let mut parts = text.split([' ', ',', ';']).filter(|part| !part.is_empty());
+    let (x, z) = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?);
+    let world = -30_000_000..=30_000_000;
+    (parts.next().is_none() && world.contains(&x) && world.contains(&z)).then_some((x, z))
 }
 
 fn shortcut(modifiers: egui::Modifiers, key: Key) -> egui::KeyboardShortcut {
@@ -60,7 +78,7 @@ const SHIFT: egui::Modifiers = egui::Modifiers::SHIFT;
 /// Every shortcut, longer ones first: Ctrl+S would also match Ctrl+Shift+S.
 pub fn shortcuts() -> Vec<(egui::KeyboardShortcut, Action, &'static str)> {
     vec![
-        (command_shift(Key::P), Action::Palette, "All commands"),
+        (command(Key::K), Action::Palette, "Search seeds, filters and commands"),
         (command_shift(Key::S), Action::SaveAs, "Save the workspace as"),
         (command_shift(Key::L), Action::Collections, "Show or hide collections"),
         (command(Key::N), Action::New, "New workspace"),
@@ -69,7 +87,7 @@ pub fn shortcuts() -> Vec<(egui::KeyboardShortcut, Action, &'static str)> {
         (command(Key::W), Action::CloseActive, "Close the workspace"),
         (command_shift(Key::Tab), Action::Previous, "Previous workspace"),
         (command(Key::Tab), Action::Next, "Next workspace"),
-        (command(Key::G), Action::Ask(Question::Seed), "Go to a seed"),
+        (command(Key::G), Action::Palette, "Go to a seed"),
         (command(Key::B), Action::ToggleFilters, "Show or hide the filters"),
         (command(Key::J), Action::ToggleSeeds, "Show or hide the found seeds"),
         (command(Key::M), Action::ToggleMap, "Show or hide the map"),
@@ -210,14 +228,12 @@ fn summary(title: &str, f: &Filter) -> String {
 }
 
 /// A small heading over a group of rows.
-pub fn group(ui: &mut egui::Ui, look: &Look, title: &str) {
-    if look.query.is_empty() {
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            ui.add_space(12.0);
-            ui.label(RichText::new(title).small().strong().color(FAINT));
-        });
-    }
+pub fn group(ui: &mut egui::Ui, title: &str) {
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        ui.add_space(12.0);
+        ui.label(RichText::new(title).small().strong().color(FAINT));
+    });
 }
 
 /// A row of a menu that shows or hides something: a tick while shown, its icon and its name.
@@ -266,9 +282,6 @@ pub fn section(
     if !available {
         *enabled = false;
     }
-    if !title.to_lowercase().contains(&look.query) {
-        return;
-    }
     let id = ui.make_persistent_id(("filter", title));
     let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
     if !*enabled {
@@ -291,6 +304,11 @@ pub fn section(
         .add_enabled_ui(available, |ui| ui.put(switch, |ui: &mut egui::Ui| toggle(ui, &mut on)))
         .inner
         .clicked();
+    if look.open == Some(title) && available {
+        *enabled = true;
+        state.set_open(true);
+        row.scroll_to_me(Some(egui::Align::Center));
+    }
     if toggled || (row.clicked() && available && !*enabled) {
         *enabled = !*enabled;
         state.set_open(*enabled);
@@ -1011,6 +1029,7 @@ impl App {
             }
         };
         let check = |on: bool, text: &str| format!("{}{text}", if on { "\u{2714} " } else { "     " });
+        let mut search = false;
         egui::menu::bar(ui, |ui| {
             ui.label(RichText::new("GoATS").strong().color(ACCENT));
             ui.add_space(6.0);
@@ -1038,7 +1057,7 @@ impl App {
                 item(ui, "Copy all seeds", found, Action::CopySeeds);
                 ui.separator();
                 item(ui, "Copy filter code", true, Action::CopyCode);
-                item(ui, "Load filter code\u{2026}", !running, Action::Ask(Question::Code));
+                item(ui, "Load filter code\u{2026}", !running, Action::AskCode);
                 item(ui, "Reset filters", !running, Action::ResetFilters);
             });
             ui.menu_button("View", |ui| {
@@ -1065,7 +1084,7 @@ impl App {
                 item(ui, "Start", !running, Action::Start);
                 item(ui, "Stop", running, Action::Stop);
                 ui.separator();
-                item(ui, "Go to seed\u{2026}", true, Action::Ask(Question::Seed));
+                item(ui, "Go to seed\u{2026}", true, Action::Palette);
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.add_space(8.0);
@@ -1084,8 +1103,49 @@ impl App {
                 }
                 item(ui, "About GoATS", true, Action::Help(Help::About));
             });
+            // The search field in the middle, if the menus leave room for it.
+            let bar = ui.max_rect();
+            let width = 420.0_f32.min(bar.right() - ui.cursor().left() - 16.0);
+            let left = (ctx.screen_rect().center().x - width / 2.0).max(ui.cursor().left() + 8.0);
+            if width >= 140.0 {
+                let rect = Rect::from_min_size(
+                    egui::pos2(left, bar.top()),
+                    egui::vec2(width.min(bar.right() - left), bar.height()),
+                );
+                let field = ui.interact(rect, ui.id().with("search"), Sense::click());
+                let line = if field.hovered() { FAINT } else { LINE };
+                let painter = ui.painter();
+                painter.rect(
+                    rect,
+                    5.0,
+                    BACKGROUND,
+                    Stroke::new(1.0_f32, line),
+                    egui::StrokeKind::Inside,
+                );
+                let font = egui::TextStyle::Small.resolve(ui.style());
+                let keys = ctx.format_shortcut(&command(Key::K));
+                painter.text(
+                    rect.right_center() - egui::vec2(10.0, 0.0),
+                    Align2::RIGHT_CENTER,
+                    keys,
+                    font.clone(),
+                    FAINT,
+                );
+                let clip = painter.with_clip_rect(rect.with_max_x(rect.right() - 60.0));
+                let hint = "Search seeds, places, filters, commands";
+                clip.text(
+                    rect.left_center() + egui::vec2(10.0, 0.0),
+                    Align2::LEFT_CENTER,
+                    hint,
+                    font,
+                    FAINT,
+                );
+                if field.clicked() {
+                    search = true;
+                }
+            }
         });
-        action
+        action.or(search.then_some(Action::Palette))
     }
 
     /// The workspaces as tabs, like files in an editor.
@@ -1212,9 +1272,8 @@ impl App {
             } else {
                 entry(ui, "Choose filters and search", Action::ToggleFilters);
             }
-            entry(ui, "Go to a seed\u{2026}", Action::Ask(Question::Seed));
+            entry(ui, "Go to a seed or find anything\u{2026}", Action::Palette);
             entry(ui, "Open a workspace\u{2026}", Action::Open);
-            entry(ui, "All commands\u{2026}", Action::Palette);
             if !self.recent.is_empty() {
                 ui.add_space(14.0);
                 ui.label(RichText::new("RECENT").small().strong().color(FAINT));
@@ -1227,29 +1286,24 @@ impl App {
         action
     }
 
-    pub fn ask_text(&mut self, question: Question) {
+    pub fn ask_code(&mut self) {
         self.prompt = Some(Prompt {
-            question,
             text: String::new(),
             error: String::new(),
         });
     }
 
-    /// The question window: a seed to look at, or a filter code to load.
+    /// The window for a filter code to load.
     pub fn prompt_ui(&mut self, ctx: &egui::Context) {
         let Some(prompt) = &mut self.prompt else { return };
-        let (title, hint, button) = match prompt.question {
-            Question::Seed => ("Go to seed", "A number, or any text as in the game", "Show map"),
-            Question::Code => ("Load filter code", "Paste a filter code", "Load"),
-        };
         let mut done = false;
         let mut accept = false;
         let modal = modal(ctx, "prompt").show(ctx, |ui| {
             ui.set_width(sizes::dialog_width(ctx, 400.0));
-            ui.label(RichText::new(title).strong().color(BRIGHT));
+            ui.label(RichText::new("Load filter code").strong().color(BRIGHT));
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut prompt.text)
-                    .hint_text(hint)
+                    .hint_text("Paste a filter code")
                     .margin(egui::vec2(8.0, 6.0))
                     .desired_width(f32::INFINITY),
             );
@@ -1262,25 +1316,16 @@ impl App {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let filled = !prompt.text.trim().is_empty();
-                accept |= ui.add_enabled(filled, egui::Button::new(button)).clicked();
+                accept |= ui.add_enabled(filled, egui::Button::new("Load")).clicked();
                 done = ui.button("Cancel").clicked();
             });
         });
         done |= modal.should_close();
         if accept && !done {
             let tab = &mut self.tabs[self.active];
-            let result = match prompt.question {
-                Question::Seed => match parse_seed(&prompt.text) {
-                    Some(seed) => {
-                        tab.inspect(ctx, seed, None);
-                        Ok(())
-                    }
-                    None => Err("Type a seed first.".to_owned()),
-                },
-                Question::Code => tab
-                    .load_code(&prompt.text)
-                    .map_err(|error| format!("Cannot load this code: {error}.")),
-            };
+            let result = tab
+                .load_code(&prompt.text)
+                .map_err(|error| format!("Cannot load this code: {error}."));
             match result {
                 Ok(()) => done = true,
                 Err(error) => prompt.error = error,
@@ -1305,11 +1350,13 @@ impl App {
             })
             .map(|(keys, action, text)| (text.to_owned(), ctx.format_shortcut(&keys), action))
             .collect();
+        // The usual next step first.
+        list.sort_by_key(|(_, _, action)| !matches!(action, Action::Start | Action::Stop));
         for (on, text, action) in [
             (found, "Copy all seeds", Action::CopySeeds),
             (found, "Export seeds", Action::ExportSeeds),
             (true, "Copy filter code", Action::CopyCode),
-            (!running, "Load filter code", Action::Ask(Question::Code)),
+            (!running, "Load filter code", Action::AskCode),
             (!running, "Reset filters", Action::ResetFilters),
             (true, "Keyboard shortcuts", Action::Help(Help::Shortcuts)),
             (true, "About GoATS", Action::Help(Help::About)),
@@ -1323,6 +1370,19 @@ impl App {
                 list.push((text.to_owned(), String::new(), action));
             }
         }
+        if !running {
+            let version = tab.version;
+            let filters = FILTERS.into_iter().filter(|title| version >= first_version(title));
+            list.extend(filters.map(|title| (format!("Filter: {title}"), String::new(), Action::OpenFilter(title))));
+        }
+        for (kind, pos, away) in tab.map.iter().flat_map(|map| map.nearest()) {
+            let text = format!("Nearest on the map: {}", kind.name());
+            list.push((
+                text,
+                format!("{away:.0} blocks from spawn"),
+                Action::ShowStructure(kind, pos),
+            ));
+        }
         for (index, path) in self.recent.iter().enumerate() {
             let name = path.file_stem().unwrap_or(path.as_os_str()).to_string_lossy();
             list.push((format!("Open recent: {name}"), String::new(), Action::OpenRecent(index)));
@@ -1332,7 +1392,12 @@ impl App {
 
     /// The command list under the top edge: type to narrow it, or type a seed.
     pub(super) fn palette_ui(&mut self, ctx: &egui::Context) -> Option<Action> {
-        let commands = self.palette.is_some().then(|| self.commands(ctx))?;
+        self.palette.as_ref()?;
+        // The map may not be on the screen, and the list needs the spawn point.
+        if let Some(map) = &mut self.tabs[self.active].map {
+            map.receive();
+        }
+        let commands = self.commands(ctx);
         let palette = self.palette.as_mut()?;
         let words: Vec<String> = palette
             .text
@@ -1347,8 +1412,26 @@ impl App {
                 words.iter().all(|word| text.contains(word))
             })
             .collect();
+        if let Some((x, z)) = parse_place(&palette.text).filter(|_| self.tabs[self.active].map.is_some()) {
+            list.insert(
+                0,
+                (
+                    format!("Go to {x}, {z} on the map"),
+                    String::new(),
+                    Action::GoToBlock(x, z),
+                ),
+            );
+        }
         if let Ok(seed) = palette.text.trim().parse::<i64>() {
             list.insert(0, (format!("Go to seed {seed}"), String::new(), Action::GoTo(seed)));
+        } else if let Some(seed) = parse_seed(&palette.text) {
+            // The game takes any text as a seed.
+            let text = palette.text.trim();
+            list.push((
+                format!("Go to seed \u{201C}{text}\u{201D}"),
+                seed.to_string(),
+                Action::GoTo(seed),
+            ));
         }
         let step = ctx.input_mut(|input| {
             i32::from(input.consume_key(NONE, Key::ArrowDown)) - i32::from(input.consume_key(NONE, Key::ArrowUp))
@@ -1358,14 +1441,14 @@ impl App {
 
         let mut picked = None;
         let id = egui::Id::new("palette");
-        let area = egui::Modal::default_area(id).anchor(Align2::CENTER_TOP, egui::vec2(0.0, 70.0));
+        let area = egui::Modal::default_area(id).anchor(Align2::CENTER_TOP, egui::vec2(0.0, 2.0));
         let frame = egui::Frame::popup(&ctx.style()).inner_margin(8);
         let window = egui::Modal::new(id).area(area).frame(frame).show(ctx, |ui| {
             ui.set_width(sizes::dialog_width(ctx, 480.0));
             let touch = is_touch(ui);
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut palette.text)
-                    .hint_text("Type a command or a seed")
+                    .hint_text("Seed, coordinates, filter, structure or command")
                     .margin(egui::vec2(8.0, if touch { 12.0 } else { 6.0 }))
                     .desired_width(f32::INFINITY),
             );
@@ -1379,7 +1462,11 @@ impl App {
             edit.request_focus();
             ui.spacing_mut().item_spacing.y = 1.0;
             let height = (ctx.screen_rect().height() - 180.0).clamp(80.0, 380.0);
-            egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
+            // Without a minimum, a long list opens only a row or two high.
+            let area = egui::ScrollArea::vertical()
+                .max_height(height)
+                .min_scrolled_height(height);
+            area.show(ui, |ui| {
                 if list.is_empty() {
                     ui.label(RichText::new("Nothing matches.").color(FAINT));
                 }
@@ -1541,4 +1628,18 @@ pub fn floating() -> egui::Frame {
         .stroke(Stroke::new(1.0_f32, LINE))
         .corner_radius(6)
         .inner_margin(egui::Margin::symmetric(12, 10))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn places_are_two_numbers_inside_the_world() {
+        assert_eq!(parse_place("-272 528"), Some((-272, 528)));
+        assert_eq!(parse_place("-272, 528"), Some((-272, 528)));
+        assert_eq!(parse_place("573786423194240670"), None);
+        assert_eq!(parse_place("1 2 3"), None);
+        assert_eq!(parse_place("40000000 0"), None);
+    }
 }
