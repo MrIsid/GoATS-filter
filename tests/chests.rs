@@ -3,7 +3,10 @@
 //! structure, chest position, loot table, LootTableSeed and contents.
 
 use goats::cubiomes::{mc, Generator, Pos};
+use goats::filter::{DtLootRequirements, SeedInfo, ShipLootRequirements};
+use goats::filters::{desert_temple, shipwreck};
 use goats::loot;
+use std::collections::BTreeMap;
 
 /// Rolling a chest from its loot table seed gives the items, counts and enchantments of the game.
 #[test]
@@ -118,4 +121,122 @@ fn structure_chests_match_the_game() {
         wrong_portals * 8 <= portals,
         "{wrong_portals} of {portals} portal chests differ"
     );
+}
+
+/// The loot filters accept a structure for exactly what the game put into its chests, and not for more.
+#[test]
+fn loot_filters_follow_the_game() {
+    // (version, seed, kind, x, z) -> item -> count
+    let mut structures: BTreeMap<(&str, i64, &str, i32, i32), BTreeMap<&str, i32>> = BTreeMap::new();
+    for line in include_str!("reference/chests.tsv").lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        let own = match f[2] {
+            "shipwreck" => f[8].starts_with("shipwreck_"),
+            "desert_pyramid" => f[8] == "desert_pyramid",
+            _ => false,
+        };
+        if !own {
+            continue;
+        }
+        let key = (
+            f[0],
+            f[1].parse().unwrap(),
+            f[2],
+            f[3].parse().unwrap(),
+            f[4].parse().unwrap(),
+        );
+        let items = structures.entry(key).or_default();
+        for item in f[10].split(',').filter(|item| !item.is_empty()) {
+            let (name, count) = item.rsplit_once('=').unwrap();
+            *items.entry(name).or_default() += count.parse::<i32>().unwrap();
+        }
+    }
+
+    let (mut ships, mut pyramids) = (0, 0);
+    for ((label, seed, kind, x, z), items) in structures {
+        let mc_version = if label == "1.21.1" { mc::MC_1_21_1 } else { mc::MC_1_21 };
+        let pos = Pos { x, z };
+        let has = |item: &str| items.get(item).copied().unwrap_or(0);
+
+        if kind == "desert_pyramid" {
+            let exact = DtLootRequirements {
+                iron: has("iron_ingot"),
+                gold: has("gold_ingot"),
+                diamond: has("diamond"),
+                emerald: has("emerald"),
+                gunpowder: has("gunpowder"),
+                god_apple: has("enchanted_golden_apple"),
+            };
+            let accepts = |required: &DtLootRequirements| {
+                let mut info = SeedInfo::default();
+                info.desert_temples.push(pos);
+                desert_temple::desert_temple_loot(seed, &mut info, required, mc_version)
+            };
+            assert!(accepts(&exact), "{label} {seed} pyramid at {x} {z}: {exact:?}");
+            for more in [
+                DtLootRequirements {
+                    iron: exact.iron + 1,
+                    ..exact
+                },
+                DtLootRequirements {
+                    gold: exact.gold + 1,
+                    ..exact
+                },
+                DtLootRequirements {
+                    gunpowder: exact.gunpowder + 1,
+                    ..exact
+                },
+                DtLootRequirements {
+                    god_apple: exact.god_apple + 1,
+                    ..exact
+                },
+            ] {
+                assert!(!accepts(&more), "{label} {seed} pyramid at {x} {z}: {more:?}");
+            }
+            pyramids += 1;
+        } else {
+            let mut overworld = Generator::new(mc_version);
+            overworld.apply_overworld(seed);
+            if loot::shipwreck_chests(seed, pos, &overworld).is_empty() {
+                continue; // beached
+            }
+            let exact = ShipLootRequirements {
+                iron: has("iron_ingot") + has("iron_nugget") / 9,
+                gold: has("gold_ingot") + has("gold_nugget") / 9,
+                emerald: has("emerald"),
+                diamond: has("diamond"),
+                carrot: has("carrot"),
+                wheat: has("wheat"),
+                tnt: has("tnt"),
+            };
+            let accepts = |required: &ShipLootRequirements| {
+                let mut info = SeedInfo::default();
+                info.shipwrecks.push(pos);
+                shipwreck::shipwreck_loot_1_21(seed, &mut info, required, &overworld)
+            };
+            assert!(accepts(&exact), "{label} {seed} ship at {x} {z}: {exact:?}");
+            for more in [
+                ShipLootRequirements {
+                    iron: exact.iron + 1,
+                    ..exact
+                },
+                ShipLootRequirements {
+                    emerald: exact.emerald + 1,
+                    ..exact
+                },
+                ShipLootRequirements {
+                    diamond: exact.diamond + 1,
+                    ..exact
+                },
+                ShipLootRequirements {
+                    carrot: exact.carrot + 1,
+                    ..exact
+                },
+            ] {
+                assert!(!accepts(&more), "{label} {seed} ship at {x} {z}: {more:?}");
+            }
+            ships += 1;
+        }
+    }
+    assert!(ships >= 30 && pyramids >= 10, "{ships} ships, {pyramids} pyramids");
 }

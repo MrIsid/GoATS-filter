@@ -1,6 +1,7 @@
 use super::scan_quadrants;
 use crate::cubiomes::{mc, structure, Generator};
 use crate::filter::{DtLootRequirements, SeedInfo};
+use crate::loot;
 use crate::rng::{legacy_feature_rng, pick_weighted, xoroshiro_feature_rng, JavaRng};
 
 /// Finds desert temples within range of the origin.
@@ -68,6 +69,19 @@ fn chest_seeds(seed: i64, x: i32, z: i32, mc_version: i32) -> [i64; 4] {
 
 /// Keeps the desert temples whose four chests together meet the loot requirements.
 pub fn desert_temple_loot(seed: i64, info: &mut SeedInfo, required: &DtLootRequirements, mc_version: i32) -> bool {
+    if loot::supported(mc_version) {
+        return info.desert_temples.retain(|&pos| {
+            let chests = loot::desert_pyramid_chests(seed, pos);
+            let has = |item| loot::count(&chests, item);
+            has("iron_ingot") >= required.iron
+                && has("gold_ingot") >= required.gold
+                && has("diamond") >= required.diamond
+                && has("emerald") >= required.emerald
+                && has("gunpowder") >= required.gunpowder
+                && has("enchanted_golden_apple") >= required.god_apple
+        });
+    }
+
     info.desert_temples.retain(|pos| {
         let (mut iron, mut gold, mut diamond, mut emerald, mut gunpowder, mut god_apples) = (0, 0, 0, 0, 0, 0);
 

@@ -1,6 +1,7 @@
 use super::scan_quadrants;
 use crate::cubiomes::{is_oceanic, mc, structure, Generator, Pos};
 use crate::filter::{SeedInfo, ShipLootRequirements};
+use crate::loot;
 use crate::rng::{carver_rng, legacy_feature_rng, pick_weighted, xoroshiro_feature_rng, JavaRng};
 
 /// Piece layout of each ship type: 0 = full, 1 = back half only, 2 = front half only.
@@ -149,7 +150,28 @@ const NUGGET_POOL: [[i32; 3]; 3] = [
     [20, 1, 10], // lapis
 ];
 
-/// Keeps the shipwrecks whose chests meet the loot requirements.
+/// 1.21: keeps the ocean shipwrecks whose chests meet the loot requirements.
+pub fn shipwreck_loot_1_21(
+    seed: i64,
+    info: &mut SeedInfo,
+    required: &ShipLootRequirements,
+    overworld: &Generator,
+) -> bool {
+    info.shipwrecks.retain(|&pos| {
+        let chests = loot::shipwreck_chests(seed, pos, overworld);
+        let has = |item| loot::count(&chests, item);
+        !chests.is_empty()
+            && has("iron_ingot") + has("iron_nugget") / 9 >= required.iron
+            && has("gold_ingot") + has("gold_nugget") / 9 >= required.gold
+            && has("emerald") >= required.emerald
+            && has("diamond") >= required.diamond
+            && has("carrot") >= required.carrot
+            && has("wheat") >= required.wheat
+            && has("tnt") >= required.tnt
+    })
+}
+
+/// Before 1.21: keeps the shipwrecks whose chests meet the loot requirements.
 pub fn shipwreck_loot(seed: i64, info: &mut SeedInfo, required: &ShipLootRequirements, mc_version: i32) -> bool {
     info.shipwrecks.retain(|&pos| {
         let (rotation, kind) = ship_layout(seed, pos);

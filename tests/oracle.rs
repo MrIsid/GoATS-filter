@@ -279,13 +279,14 @@ fn rust_port_matches_the_c_filters() {
         40,
         4,
     );
+    // 1.21 loot is left out: the Rust filters follow the game's chests there (tests/chests.rs), the C code does not.
     check(
         "ruined portal loot",
         Sections {
             ruined_portal: "10 0 1 1 1 1 0",
             ..Default::default()
         },
-        &[16, 17, 18, 19, 20, 21],
+        &[16, 17, 18, 19, 20],
         40,
         6,
     );
@@ -295,7 +296,7 @@ fn rust_port_matches_the_c_filters() {
             ruined_portal: "12 0 0 0 0 0 1",
             ..Default::default()
         },
-        &[16, 20, 21],
+        &[16, 20],
         30,
         6,
     );
@@ -476,7 +477,7 @@ fn rust_port_matches_the_c_filters() {
             desert_temple: "24 3 4 0 2 6 0 15",
             ..Default::default()
         },
-        &[8, 13, 15, 16, 17, 18, 19, 20, 21],
+        &[8, 13, 15, 16, 17, 18, 19, 20],
         60,
         6,
     );
