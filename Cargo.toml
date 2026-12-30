@@ -9,7 +9,7 @@ publish = false
 [features]
 default = ["gui"]
 # The desktop window. Without it the program is command line only.
-gui = ["dep:eframe", "dep:png", "dep:egui-file-dialog", "dep:serde_json"]
+gui = ["dep:eframe", "dep:png", "dep:rfd", "dep:serde_json"]
 # Builds the original C filters next to the Rust port so tests can compare them.
 c-oracle = []
 
@@ -25,7 +25,7 @@ codegen-units = 1
 eframe = { version = "0.31", default-features = false, features = ["glow", "x11", "wayland", "default_fonts", "persistence"], optional = true }
 # Saves the screenshots of the window self test.
 png = { version = "0.18", optional = true }
-# Open and save dialogs drawn by the window itself, the same on every system.
-egui-file-dialog = { version = "0.10", default-features = false, optional = true }
+# The open and save dialogs of the system itself.
+rfd = { version = "0.15", optional = true }
 # Workspace and collection files.
 serde_json = { version = "1", optional = true }

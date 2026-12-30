@@ -1,3 +1,6 @@
+// A window program: Windows opens no console for it. A terminal it is started from is joined in main.
+#![cfg_attr(all(windows, feature = "gui"), windows_subsystem = "windows")]
+
 #[cfg(feature = "gui")]
 mod gui;
 
@@ -48,7 +51,19 @@ fn parse_args() -> Result<Args, String> {
     Ok(args)
 }
 
+/// Joins the terminal the program was started from, so that the command line mode can print to it.
+#[cfg(all(windows, feature = "gui"))]
+fn join_parent_console() {
+    extern "system" {
+        fn AttachConsole(process: u32) -> i32;
+    }
+    const PARENT: u32 = u32::MAX;
+    unsafe { AttachConsole(PARENT) };
+}
+
 fn main() -> ExitCode {
+    #[cfg(all(windows, feature = "gui"))]
+    join_parent_console();
     #[cfg(feature = "gui")]
     if let Some(dir) = std::env::args().skip_while(|arg| arg != "--ui-self-test").nth(1) {
         return match gui::self_test(std::path::Path::new(&dir)) {

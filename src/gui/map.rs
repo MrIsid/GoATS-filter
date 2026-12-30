@@ -597,6 +597,10 @@ impl MapView {
         });
     }
 
+    pub fn mc_version(&self) -> i32 {
+        self.mc_version
+    }
+
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         self.receive();
         self.controls(ui);

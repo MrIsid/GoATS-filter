@@ -11,7 +11,6 @@ mod map;
 mod workspace;
 
 use eframe::egui;
-use egui_file_dialog::{DialogState, FileDialog};
 use goats::cubiomes::Pos;
 use goats::filter::{version_number, Filter, SeedInfo};
 use goats::search::{self, Control};
@@ -66,6 +65,9 @@ struct Tab {
     version: i64,
     unlimited: bool,
     code_input: String,
+    /// The seed typed into the seed box, and the one typed over the map.
+    seed_input: String,
+    map_seed: String,
     message: String,
     run: Option<Run>,
     map: Option<MapView>,
@@ -94,7 +96,9 @@ pub struct App {
     collection: usize,
     /// True after the first click on Delete, which a second click confirms.
     confirm_delete: bool,
-    dialog: FileDialog,
+    /// The answer of the system file dialog that is open, once it has one.
+    dialog: Option<std::sync::mpsc::Receiver<Result<Option<PathBuf>, String>>>,
+    ctx: egui::Context,
     pending: Option<Pending>,
     /// The tab with unsaved changes that the user asked to close.
     closing: Option<u64>,
@@ -327,7 +331,7 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
 fn menu_item(ui: &mut egui::Ui, selected: bool, text: &str) -> egui::Response {
     let font = egui::TextStyle::Button.resolve(ui.style());
     let height = ui.fonts(|fonts| fonts.row_height(&font)) + 10.0;
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(height * 2.2, height), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::click());
     if ui.is_rect_visible(rect) {
         let hover = ui.ctx().animate_bool_responsive(response.id, response.hovered());
         let fill = if selected {
@@ -337,8 +341,14 @@ fn menu_item(ui: &mut egui::Ui, selected: bool, text: &str) -> egui::Response {
         };
         ui.painter().rect_filled(rect, 6.0, fill);
         let color = if selected { ACCENT } else { ui.visuals().text_color() };
+        let left = rect.left_center() + egui::vec2(12.0, 0.0);
         ui.painter()
-            .text(rect.center(), egui::Align2::CENTER_CENTER, text, font, color);
+            .text(left, egui::Align2::LEFT_CENTER, text, font.clone(), color);
+        if selected {
+            let right = rect.right_center() - egui::vec2(12.0, 0.0);
+            ui.painter()
+                .text(right, egui::Align2::RIGHT_CENTER, "\u{2714}", font, color);
+        }
     }
     response
 }
@@ -630,16 +640,21 @@ impl Tab {
         self.load_code(&saved.code)?;
         self.map = None;
         self.map_open = false;
-        if let (Some(map), Some(run)) = (&saved.map, &run) {
-            let results = run.shared.results.lock().unwrap();
-            if let Some(found) = results.iter().find(|found| found.seed == map.seed) {
-                let mut view = MapView::new(ctx, found.seed, &found.info, &run.filter);
+        self.run = run;
+        if let Some(map) = &saved.map {
+            // A seed of the search gets its marks back; one typed by hand is drawn for the form's version.
+            let searched = self.run.as_ref().and_then(|run| {
+                let results = run.shared.results.lock().unwrap();
+                results
+                    .iter()
+                    .any(|found| found.seed == map.seed)
+                    .then_some(run.filter.mc_version)
+            });
+            self.inspect(ctx, map.seed, searched);
+            if let Some(view) = &mut self.map {
                 view.restore(map);
-                self.map = Some(view);
-                self.map_open = true;
             }
         }
-        self.run = run;
         self.message.clear();
         Ok(())
     }
@@ -692,27 +707,30 @@ impl Tab {
 
         ui.horizontal(|ui| {
             ui.label("Minecraft version");
-            // Not a ComboBox: its list always sits in a scroll area, whose bar gets in the way.
-            let button = ui.add(egui::Button::new(format!("1.{v}   \u{23F7}")).min_size(egui::vec2(84.0, 0.0)));
+            // Not a ComboBox: the bar of its list lies over the entries.
+            let button = ui.add(egui::Button::new(format!("1.{v}   \u{23F7}")).min_size(egui::vec2(96.0, 0.0)));
             let popup = ui.make_persistent_id("minecraft_version");
             if button.clicked() {
                 ui.memory_mut(|memory| memory.toggle_popup(popup));
             }
             let close = egui::PopupCloseBehavior::CloseOnClickOutside;
             egui::popup_below_widget(ui, popup, &button, close, |ui| {
-                // A grid, newest first.
-                ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
-                let versions: Vec<i64> = (FIRST_VERSION..=LAST_VERSION).rev().collect();
-                for row in versions.chunks(3) {
-                    ui.horizontal(|ui| {
-                        for &version in row {
-                            if menu_item(ui, self.version == version, &format!("1.{version}")).clicked() {
-                                self.version = version;
-                                ui.memory_mut(|memory| memory.close_popup());
-                            }
+                ui.set_min_width(150.0);
+                ui.spacing_mut().item_spacing = egui::vec2(0.0, 2.0);
+                // A bar with a lane of its own, beside the entries.
+                ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+                ui.spacing_mut().scroll.bar_width = 6.0;
+                ui.spacing_mut().scroll.bar_outer_margin = 0.0;
+                ui.spacing_mut().scroll.bar_inner_margin = 6.0;
+                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+                    // Newest first.
+                    for version in (FIRST_VERSION..=LAST_VERSION).rev() {
+                        if menu_item(ui, self.version == version, &format!("1.{version}")).clicked() {
+                            self.version = version;
+                            ui.memory_mut(|memory| memory.close_popup());
                         }
-                    });
-                }
+                    }
+                });
             });
         });
         if v == 21 {
@@ -1057,6 +1075,26 @@ impl Tab {
                 };
             }
         });
+        ui.horizontal(|ui| {
+            ui.label("Seed");
+            let edit = ui.add(
+                egui::TextEdit::singleline(&mut self.seed_input)
+                    .hint_text("type or paste your own seed")
+                    .desired_width(220.0),
+            );
+            let entered = edit.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+            let seed = parse_seed(&self.seed_input);
+            let map = ui
+                .add_enabled(seed.is_some(), egui::Button::new("Map"))
+                .on_hover_text("Show the biome map of this seed for the chosen Minecraft version")
+                .clicked();
+            if let (Some(seed), true) = (seed, map || entered) {
+                self.inspect(&ctx, seed, None);
+            }
+            if let Some(seed) = seed.filter(|_| self.seed_input.trim().parse::<i64>().is_err()) {
+                ui.weak(format!("= {seed}"));
+            }
+        });
         ui.separator();
 
         let Some(run) = &self.run else {
@@ -1245,6 +1283,8 @@ impl Tab {
             version: LAST_VERSION,
             unlimited: false,
             code_input: String::new(),
+            seed_input: String::new(),
+            map_seed: String::new(),
             message: String::new(),
             run: None,
             map: None,
@@ -1254,6 +1294,47 @@ impl Tab {
         // A fresh workspace has nothing worth saving.
         tab.saved = Some(tab.fingerprint());
         tab
+    }
+
+    /// Shows the map of any seed. A seed of the search keeps the marks of what was found in it;
+    /// another one is drawn for the given version, or the version of the form.
+    fn inspect(&mut self, ctx: &egui::Context, seed: i64, mc_version: Option<i32>) {
+        let version = usize::try_from(self.version).ok();
+        let mc_version = mc_version.or_else(|| goats::filter::SUPPORTED_VERSIONS.get(version?).copied());
+        // The marks of the search belong to the version that was searched.
+        let found = self
+            .run
+            .as_ref()
+            .filter(|run| Some(run.filter.mc_version) == mc_version)
+            .and_then(|run| {
+                let results = run.shared.results.lock().unwrap();
+                let found = results.iter().find(|found| found.seed == seed)?;
+                Some(MapView::new(ctx, seed, &found.info, &run.filter))
+            });
+        let map = found.or_else(|| {
+            let mut filter = default_filter();
+            (filter.mc_version, filter.spawn_point) = (mc_version?, false);
+            Some(MapView::new(ctx, seed, &SeedInfo::default(), &filter))
+        });
+        if let Some(map) = map {
+            self.map = Some(map);
+            self.map_open = true;
+        }
+    }
+
+    /// Hides or shows the map. With no map yet, the first found seed gets one.
+    fn toggle_map(&mut self, ctx: &egui::Context) {
+        if self.map.is_some() {
+            self.map_open = !self.map_open;
+            return;
+        }
+        let first = self.run.as_ref().and_then(|run| {
+            let results = run.shared.results.lock().unwrap();
+            results.first().map(|found| found.seed)
+        });
+        if let Some(seed) = first.or_else(|| parse_seed(&self.seed_input)) {
+            self.inspect(ctx, seed, None);
+        }
     }
 
     /// Whether the tab is as new: closing or replacing it loses nothing.
@@ -1278,6 +1359,38 @@ fn command_shift(key: egui::Key) -> egui::KeyboardShortcut {
     egui::KeyboardShortcut::new(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, key)
 }
 
+/// What kind of file a dialog asks for.
+#[derive(Clone, Copy)]
+enum Kind {
+    Workspace,
+    SeedList,
+    SeedExport,
+}
+
+impl Kind {
+    fn filters(self) -> &'static [(&'static str, &'static [&'static str])] {
+        match self {
+            Kind::Workspace => &[("GoATS workspace", &[EXTENSION])],
+            Kind::SeedList => &[("Seed list", &["txt", "csv"])],
+            Kind::SeedExport => &[("Seeds as text", &["txt"]), ("Seeds as table (CSV)", &["csv"])],
+        }
+    }
+}
+
+/// A seed as typed: a number, or any text, which the game turns into a number the same way.
+fn parse_seed(text: &str) -> Option<i64> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    Some(text.parse().unwrap_or_else(|_| {
+        let hash = text
+            .encode_utf16()
+            .fold(0i32, |hash, unit| hash.wrapping_mul(31).wrapping_add(i32::from(unit)));
+        i64::from(hash)
+    }))
+}
+
 /// What a click in the File menu, a tab or a shortcut asks for.
 #[derive(Clone, Copy, PartialEq)]
 enum Action {
@@ -1289,6 +1402,7 @@ enum Action {
     Select(usize),
     ExportSeeds,
     Collections,
+    ToggleMap,
 }
 
 /// What a click in the collections window asks for.
@@ -1302,14 +1416,6 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
         apply_theme(&cc.egui_ctx);
-        let dialog = FileDialog::new()
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .default_size([680.0, 440.0])
-            .add_file_filter_extensions("GoATS workspace", vec![EXTENSION])
-            .add_file_filter_extensions("Seed list", vec!["txt", "csv"])
-            .add_save_extension("GoATS workspace", EXTENSION)
-            .add_save_extension("Seeds as text", "txt")
-            .add_save_extension("Seeds as table (CSV)", "csv");
         let mut app = App {
             tabs: Vec::new(),
             active: 0,
@@ -1318,7 +1424,8 @@ impl App {
             collections_open: false,
             collection: 0,
             confirm_delete: false,
-            dialog,
+            dialog: None,
+            ctx: cc.egui_ctx.clone(),
             pending: None,
             closing: None,
             notice: None,
@@ -1443,16 +1550,44 @@ impl App {
         Ok(())
     }
 
-    fn ask(&mut self, pending: Pending, save: bool, name: &str, kind: &str) {
-        let config = self.dialog.config_mut();
-        config.default_file_name = name.to_owned();
-        config.default_file_filter = Some(kind.to_owned());
-        config.default_save_extension = Some(kind.to_owned());
-        if save {
-            self.dialog.save_file();
-        } else {
-            self.dialog.pick_file();
+    /// Opens the file dialog of the system. It runs beside the window, which keeps drawing.
+    fn ask(&mut self, pending: Pending, save: bool, name: &str, kind: Kind) {
+        if self.dialog.is_some() {
+            return;
         }
+        let mut dialog = rfd::FileDialog::new();
+        for (label, extensions) in kind.filters() {
+            dialog = dialog.add_filter(*label, extensions);
+        }
+        let folder = match &pending {
+            Pending::Save { tab, .. } => self.tab_index(*tab).and_then(|index| self.tabs[index].path.clone()),
+            _ => None,
+        };
+        if let Some(folder) = folder.as_deref().and_then(Path::parent) {
+            dialog = dialog.set_directory(folder);
+        }
+        if save {
+            dialog = dialog.set_file_name(format!("{name}.{}", kind.filters()[0].1[0]));
+        }
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let ctx = self.ctx.clone();
+        std::thread::spawn(move || {
+            let asked = Instant::now();
+            let path = if save { dialog.save_file() } else { dialog.pick_file() };
+            // Without a dialog program Linux answers "nothing chosen" at once; nobody cancels that fast.
+            let missing = cfg!(target_os = "linux") && path.is_none() && asked.elapsed() < Duration::from_millis(250);
+            let _ = sender.send(if missing {
+                Err(
+                    "This system has no file dialog. Install zenity or an XDG desktop portal (xdg-desktop-portal) \
+                     and try again."
+                        .to_owned(),
+                )
+            } else {
+                Ok(path)
+            });
+            ctx.request_repaint();
+        });
+        self.dialog = Some(receiver);
         self.pending = Some(pending);
     }
 
@@ -1469,7 +1604,7 @@ impl App {
 
     fn save_as(&mut self, index: usize, then_close: bool) {
         let (tab, name) = (self.tabs[index].id, self.tabs[index].title());
-        self.ask(Pending::Save { tab, then_close }, true, &name, "GoATS workspace");
+        self.ask(Pending::Save { tab, then_close }, true, &name, Kind::Workspace);
     }
 
     fn remove(&mut self, index: usize) {
@@ -1494,7 +1629,11 @@ impl App {
     fn act(&mut self, action: Action) {
         match action {
             Action::New => self.new_tab(),
-            Action::Open => self.ask(Pending::Open, false, "", "GoATS workspace"),
+            Action::ToggleMap => {
+                let ctx = self.ctx.clone();
+                self.tabs[self.active].toggle_map(&ctx);
+            }
+            Action::Open => self.ask(Pending::Open, false, "", Kind::Workspace),
             Action::Save => self.save(self.active, false),
             Action::SaveAs => self.save_as(self.active, false),
             Action::Close(index) => self.close(index),
@@ -1505,7 +1644,7 @@ impl App {
                     Pending::ExportSeeds { tab },
                     true,
                     &format!("{name} seeds"),
-                    "Seeds as text",
+                    Kind::SeedExport,
                 );
             }
             Action::Collections => self.collections_open = !self.collections_open,
@@ -1586,6 +1725,8 @@ impl App {
                 Some(Action::New)
             } else if input.consume_shortcut(&command(Key::O)) {
                 Some(Action::Open)
+            } else if input.consume_shortcut(&command(Key::M)) {
+                Some(Action::ToggleMap)
             } else if input.consume_shortcut(&command(Key::W)) {
                 Some(Action::Close(self.active))
             } else if input.consume_shortcut(&command_shift(Key::Tab)) {
@@ -1627,6 +1768,7 @@ impl App {
                     ("Save", Some(command(Key::S)), true, Action::Save),
                     ("Save as\u{2026}", Some(command_shift(Key::S)), true, Action::SaveAs),
                     ("Export seeds\u{2026}", None, has_seeds, Action::ExportSeeds),
+                    ("Show or hide the map", Some(command(Key::M)), true, Action::ToggleMap),
                     (
                         "Close workspace",
                         Some(command(Key::W)),
@@ -1864,23 +2006,18 @@ impl App {
         let collection = self.collection;
         match action {
             Some(CollectionAction::Import) => {
-                self.ask(Pending::ImportSeeds { collection }, false, "", "Seed list");
+                self.ask(Pending::ImportSeeds { collection }, false, "", Kind::SeedList);
             }
             Some(CollectionAction::Export) => {
                 let name = self.collections[collection].name.clone();
-                self.ask(Pending::ExportCollection { collection }, true, &name, "Seeds as text");
+                self.ask(Pending::ExportCollection { collection }, true, &name, Kind::SeedExport);
             }
             Some(CollectionAction::Map(seed, version)) => {
-                // Nothing is known about a kept seed but its version, so the map shows what it finds itself.
                 let mc_version = usize::try_from(version)
                     .ok()
                     .and_then(|v| goats::filter::SUPPORTED_VERSIONS.get(v).copied());
-                if let Some(mc_version) = mc_version {
-                    let mut filter = default_filter();
-                    (filter.mc_version, filter.spawn_point) = (mc_version, false);
-                    let tab = &mut self.tabs[self.active];
-                    tab.map = Some(MapView::new(ctx, seed, &SeedInfo::default(), &filter));
-                    tab.map_open = true;
+                if mc_version.is_some() {
+                    self.tabs[self.active].inspect(ctx, seed, mc_version);
                 }
             }
             None => {}
@@ -2006,7 +2143,7 @@ impl eframe::App for App {
             }
         }
         // While a dialog asks something, the shortcuts must not change the tabs under it.
-        let asking = self.dialog.state() == DialogState::Open || self.closing.is_some() || self.notice.is_some();
+        let asking = self.dialog.is_some() || self.closing.is_some() || self.notice.is_some();
         let mut action = if asking { None } else { self.shortcuts(ctx) };
         let bar = |fill, y| {
             egui::Frame::new()
@@ -2047,6 +2184,7 @@ impl eframe::App for App {
             });
         // Shown every frame, also before the first map, so that the first opening slides in too.
         let mut open = tab.map_open;
+        let mut inspect = None;
         // Leave room for the search controls and the seed list.
         let max_width = (ctx.available_rect().width() - 260.0).max(160.0);
         egui::SidePanel::right("map")
@@ -2057,27 +2195,58 @@ impl eframe::App for App {
                 let Some(map) = &mut tab.map else { return };
                 ui.horizontal_wrapped(|ui| {
                     ui.heading("Map");
-                    ui.monospace(map.seed.to_string());
-                    if ui.button("Close").clicked() {
+                    let edit = ui
+                        .add(
+                            egui::TextEdit::singleline(&mut tab.map_seed)
+                                .font(egui::TextStyle::Monospace)
+                                .desired_width(190.0),
+                        )
+                        .on_hover_text("Type another seed and press Enter to see its map");
+                    if edit.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                        inspect = parse_seed(&tab.map_seed).map(|seed| (seed, map.mc_version()));
+                    } else if !edit.has_focus() {
+                        tab.map_seed = map.seed.to_string();
+                    }
+                    if ui.button("Close").on_hover_text("Hide the map").clicked() {
                         open = false;
                     }
                 });
                 map.ui(ui);
             });
         tab.map_open = open;
+        if let Some((seed, mc_version)) =
+            inspect.filter(|(seed, _)| tab.map.as_ref().is_some_and(|map| map.seed != *seed))
+        {
+            tab.inspect(ctx, seed, Some(mc_version));
+        }
         egui::CentralPanel::default().show(ctx, |ui| tab.results_ui(ui, *threads, collections));
 
         if self.collections_open {
             self.collections_ui(ctx);
         }
         self.closing_ui(ctx);
-        self.dialog.update(ctx);
-        if let Some(path) = self.dialog.take_picked() {
-            if let Some(pending) = self.pending.take() {
-                if let Err(error) = self.picked(ctx, pending, path) {
-                    self.notice = Some(error);
+        let answer = self.dialog.as_ref().map(|dialog| dialog.try_recv());
+        match answer {
+            Some(Err(std::sync::mpsc::TryRecvError::Empty)) => {
+                // The window waits behind the dialog.
+                egui::Modal::new(egui::Id::new("file_dialog")).show(ctx, |ui| {
+                    ui.label("Choose a file in the dialog that has opened.");
+                });
+            }
+            Some(answer) => {
+                self.dialog = None;
+                let pending = self.pending.take();
+                match (answer, pending) {
+                    (Ok(Ok(Some(path))), Some(pending)) => {
+                        if let Err(error) = self.picked(ctx, pending, path) {
+                            self.notice = Some(error);
+                        }
+                    }
+                    (Ok(Err(error)), _) => self.notice = Some(error),
+                    _ => {}
                 }
             }
+            None => {}
         }
         if let Some(notice) = &self.notice {
             let mut close = false;
@@ -2123,20 +2292,6 @@ fn pointer_cursor(ctx: &egui::Context) {
     }
 }
 
-/// Started by a double click, Windows opens a console window just for this program; close it.
-#[cfg(windows)]
-fn hide_own_console() {
-    extern "system" {
-        fn GetConsoleProcessList(list: *mut u32, count: u32) -> u32;
-        fn FreeConsole() -> i32;
-    }
-    let mut list = [0u32; 2];
-    // One process on the console means nobody else, such as a terminal, is using it.
-    if unsafe { GetConsoleProcessList(list.as_mut_ptr(), 2) } == 1 {
-        unsafe { FreeConsole() };
-    }
-}
-
 fn options() -> eframe::NativeOptions {
     eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -2147,8 +2302,6 @@ fn options() -> eframe::NativeOptions {
 }
 
 pub fn run() -> Result<(), String> {
-    #[cfg(windows)]
-    hide_own_console();
     eframe::run_native("GoATS", options(), Box::new(|cc| Ok(Box::new(App::new(cc))))).map_err(|e| e.to_string())
 }
 
@@ -2186,6 +2339,14 @@ pub fn self_test(dir: &std::path::Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typed_seeds_follow_the_game() {
+        assert_eq!(parse_seed(" -4270062248109054868 "), Some(-4270062248109054868));
+        // Text is hashed as Java's String.hashCode does.
+        assert_eq!(parse_seed("hello world"), Some(1794106052));
+        assert_eq!(parse_seed("   "), None);
+    }
 
     #[test]
     fn the_default_form_is_a_valid_filter() {
