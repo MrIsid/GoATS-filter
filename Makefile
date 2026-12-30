@@ -22,3 +22,18 @@ run:
 
 lavachecker:
 	java -jar jar/lava_checker.jar
+
+# Rust port (see README). "make rust-run 4" runs with 4 threads.
+ifeq (rust-run,$(firstword $(MAKECMDGOALS)))
+  RUST_ARGS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
+  $(eval $(RUST_ARGS):;@:)
+endif
+
+rust:
+	cargo build --release
+
+rust-run:
+	./target/release/goats $(RUST_ARGS)
+
+rust-test:
+	cargo test --release --features c-oracle

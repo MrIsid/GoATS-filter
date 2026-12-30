@@ -113,17 +113,9 @@ static int64_t bt_loot_table_seed(int64_t lower48, Pos bt_pos, int mc_version) {
 		int64_t carveZ = xNextLongJ(&xr) | 1;
 		uint64_t popSeed = ((int64_t)blockX * carveX + (int64_t)blockZ * carveZ) ^ lower48;
 
-		// Decoration salt = step * 10000 + featureIndex:
-		// 1.18-1.18.2: step=3, index=1 (mineshaft=0, bt=1) → 30001
-		// 1.19-1.19.4: step=3, index=2 (mineshaft=0, mineshaft_mesa=1, bt=2) → 30002
-		// 1.20+: step=3, index=0 (StructureSet reorganisation, bt=0) → 30000
-		uint64_t dec_salt;
-		if (mc_version >= MC_1_20)
-			dec_salt = 30000;
-		else if (mc_version >= MC_1_19_2)
-			dec_salt = 30002;
-		else
-			dec_salt = 30001;
+		// Decoration salt = step * 10000 + featureIndex.
+		// Checked against the official game: 30002 in 1.18.2 and 1.19.2, 30000 from 1.19.3 on.
+		uint64_t dec_salt = mc_version >= MC_1_19 ? 30000 : 30002;
 		uint64_t decSeed = popSeed + dec_salt;
 
 		// Loot table seed: first nextLong from the decoration Xoroshiro

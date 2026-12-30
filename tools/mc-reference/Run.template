@@ -1,0 +1,63 @@
+import java.nio.file.*;
+import java.util.*;
+import java.lang.reflect.*;
+import net.minecraft.server.MinecraftServer;
+public class Run {
+  static Field field(Class<?> t,String name)throws Exception{
+    var f=t.getDeclaredField(name);
+    f.setAccessible(true);
+    return f;
+  }
+  public static void main(String[] args) throws Exception {
+    var out=System.out;
+    try{
+      @SharedConstants.@SharedConstants:tryDetectVersion();
+      @Bootstrap.@Bootstrap:bootStrap();
+      var storage=@LevelStorageSource.@LevelStorageSource:createDefault(Files.createTempDirectory("world"));
+      var access=storage.@LevelStorageSource:createAccess("base");
+      var packs=@ServerPacksSource.@ServerPacksSource:createPackRepository(access);
+      var server=@GameTestServer.@GameTestServer:create(Thread.currentThread(),access,packs,Collections.singletonList(null),@BlockPos.@BlockPos:ZERO);
+      var ctor=Class.forName("@GameTestServer$1").getDeclaredConstructors()[0];
+      ctor.setAccessible(true);
+      server.@MinecraftServer:setPlayerList((@PlayerList)ctor.newInstance(server,server,server.@MinecraftServer:registries(),access.@LevelStorageSource$LevelStorageAccess:createPlayerStorage(),1));
+      var worldData=server.@MinecraftServer:getWorldData();
+      var worlds=(Map)field(MinecraftServer.class,"@MinecraftServer:levels").get(server);
+      var progress=(@ChunkProgressListener)Proxy.newProxyInstance(Run.class.getClassLoader(),new Class[]{@ChunkProgressListener.class},(p,m,a)->null);
+      var input=new Scanner(System.in);
+      while(input.hasNext()){
+        if(!input.next().equals("SEED"))break;
+        long seed=input.nextLong();
+        input.next();
+        int x=input.nextInt(),z=input.nextInt();
+        var dim=@WorldPresets.@WorldPresets:createNormalWorldDimensions(server.@MinecraftServer:registryAccess()).@WorldDimensions:get(@LevelStem.@LevelStem:OVERWORLD).get();
+        var place=storage.@LevelStorageSource:createAccess("seed"+seed);
+        field(@PrimaryLevelData.class,"@PrimaryLevelData:worldOptions").set(worldData,new @WorldOptions(seed,true,false));
+        var level=new @ServerLevel(server,@Util.@Util:backgroundExecutor(),place,worldData.@WorldData:overworldData(),@Level.@Level:OVERWORLD,dim,progress,false,@BiomeManager.@BiomeManager:obfuscateSeed(seed),List.of(),true,null);
+        worlds.put(@Level.@Level:OVERWORLD,level);
+        var chunk=level.@ServerLevel:getChunkSource().a(x>>4,z>>4,@ChunkStatus.@ChunkStatus:FEATURES,true);
+        boolean found=false;
+        for(var pos:chunk.@ChunkAccess:getBlockEntitiesPos()){
+          if(pos.@Vec3i:getX()!=x || pos.@Vec3i:getZ()!=z)continue;
+          var nbt=chunk.@ChunkAccess:getBlockEntityNbtForSaving(pos);
+          out.println("RESULT "+seed+" "+pos+" "+nbt);
+          long loot=nbt.@CompoundTag:getLong("LootTableSeed");
+          var chest=new @ChestBlockEntity(pos,@Blocks.@Blocks:CHEST.@Block:defaultBlockState());
+          chest.@BlockEntity:setLevel(level);
+          chest.@BlockEntity:load(nbt);
+          var items=new TreeMap<String,Integer>();
+          for(int slot=0;slot<27;slot++){
+            var stack=chest.@RandomizableContainerBlockEntity:getItem(slot);
+            if(stack.@ItemStack:getCount()>0) items.merge(stack.@ItemStack:getItem().toString(),stack.@ItemStack:getCount(),Integer::sum);
+          }
+          out.println("LOOT "+seed+" "+loot+" "+items);
+          found=true;
+        }
+        if(!found)out.println("MISSING "+seed);
+        level.close();
+        place.close();
+      }
+      out.println("END");
+      System.exit(0);
+    }catch(Throwable t){t.printStackTrace();System.exit(1);}
+  }
+}
