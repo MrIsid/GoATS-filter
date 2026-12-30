@@ -1,9 +1,10 @@
 //! End-to-end check of the search loop and its output files.
 
 use goats::cubiomes::{mc, Generator, Pos};
-use goats::filter::{Filter, SeedInfo, ShipLootRequirements};
+use goats::filter::{BtLoot, Filter, SeedInfo, ShipLootRequirements};
+use goats::filters::buried_treasure::worlds_without_loot;
 use goats::filters::shipwreck::ship_layout;
-use goats::logic::{biome_filter, structure_filter, structure_seed_filter, BiomeResult, Generators};
+use goats::logic::{biome_filter, loot_filter, structure_filter, structure_seed_filter, BiomeResult, Generators};
 use goats::loot;
 use goats::search;
 
@@ -133,4 +134,53 @@ fn wrong_end_towers_drop_the_whole_structure_seed() {
         kept += i32::from(whole);
     }
     assert!(kept > 0 && kept < 200, "{kept}");
+}
+
+/// Skipping world seeds by their treasure chests must stop at every one that has the loot.
+#[test]
+fn no_world_seed_with_the_treasure_is_skipped() {
+    let filter = Filter {
+        mc_version: mc::MC_1_21_11,
+        buried_treasure: true,
+        bt_range: 6,
+        bt_exclude_range: 6,
+        bt_minimum: 1,
+        bt_maximum: 8,
+        bt_quadrants: 0b1111,
+        check_bt_loot: true,
+        bt_loot: BtLoot {
+            iron: 18,
+            diamond: 2,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let (first, count) = (0xFF00u32, 3000);
+    let (mut several, mut hits) = (0, 0);
+    for i in 0..100i64 {
+        let lower48 = i.wrapping_mul(6364136223846793005) & 0xFFFF_FFFF_FFFF;
+        let mut info = SeedInfo::default();
+        if !structure_filter(lower48, &mut info, &filter) {
+            continue;
+        }
+        several += i32::from(info.buried_treasures.len() > 1);
+        let world = |n: u32| lower48 | i64::from((first + n) & 0xFFFF) << 48;
+        let expected: Vec<u32> = (0..count)
+            .filter(|&n| loot_filter(world(n), &mut info.clone(), &filter))
+            .collect();
+
+        let mut found = Vec::new();
+        let mut n = 0;
+        loop {
+            n += worlds_without_loot(lower48, &info, &filter, first + n, count - n);
+            if n >= count {
+                break;
+            }
+            found.push(n);
+            n += 1;
+        }
+        assert_eq!(found, expected, "{lower48}");
+        hits += found.len();
+    }
+    assert!(several > 10 && hits > 100, "{several} {hits}");
 }

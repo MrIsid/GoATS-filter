@@ -1,6 +1,6 @@
 use super::scan_chunks;
 use crate::cubiomes::{mc, structure, Generator, Pos};
-use crate::filter::{BtLoot, SeedInfo};
+use crate::filter::{BtLoot, Filter, SeedInfo};
 use crate::rng::{legacy_feature_rng, pick_weighted, xoroshiro_feature_rng, JavaRng};
 
 /// Whether a chunk attempts to generate a buried treasure (1 in 100).
@@ -119,6 +119,70 @@ pub fn bt_roll_loot(loot_table_seed: i64) -> BtLoot {
     loot
 }
 
+/// Whether the chest can hold the ingots, TNT and gems asked for. Gives up at the first roll after
+/// which the rest cannot make up for what is missing, so most chests cost only a few random calls.
+fn may_hold(loot_table_seed: i64, required: &BtLoot) -> bool {
+    #[inline(always)]
+    fn too_many<const N: usize>(missing: &[i32; N], pool: &[[i32; 3]; N], rolls: i32) -> bool {
+        let needed = missing
+            .iter()
+            .zip(pool)
+            .map(|(&n, [_, _, max])| (n.max(0) + max - 1) / max);
+        needed.sum::<i32>() > rolls
+    }
+    #[inline(always)]
+    fn pool_holds<const N: usize>(rng: &mut JavaRng, rolls: i32, pool: &[[i32; 3]; N], mut missing: [i32; N]) -> bool {
+        let weights = pool.iter().map(|[weight, ..]| weight).sum();
+        for left in (0..rolls).rev() {
+            let item = pick_weighted(rng.next_int(weights), pool);
+            let [_, min, max] = pool[item];
+            missing[item] -= min + rng.next_int(max - min + 1);
+            if too_many(&missing, pool, left) {
+                return false;
+            }
+        }
+        true
+    }
+
+    let mut rng = JavaRng::new(loot_table_seed);
+    let ingots = [required.iron, required.gold, required.tnt];
+    let gems = [required.emerald, required.diamond, 0];
+
+    let rolls = 5 + rng.next_int(4);
+    if too_many(&ingots, &INGOT_POOL, rolls) || !pool_holds(&mut rng, rolls, &INGOT_POOL, ingots) {
+        return false;
+    }
+    let rolls = 1 + rng.next_int(3);
+    !too_many(&gems, &GEM_POOL, rolls) && pool_holds(&mut rng, rolls, &GEM_POOL, gems)
+}
+
+/// How many of the next world seeds of a structure seed, up to "most", cannot have enough treasures
+/// with the loot. For 1.18+, where the loot differs between them. The upper 16 bits count up from
+/// "upper16" and wrap around.
+pub fn worlds_without_loot(lower48: i64, info: &SeedInfo, f: &Filter, upper16: u32, most: u32) -> u32 {
+    // In small groups: the random numbers without a branch between them, then the chests.
+    const GROUP: usize = 16;
+    let mut passed = 0;
+    while passed < most {
+        let mut enough = [0; GROUP];
+        for &pos in info.buried_treasures.as_slice() {
+            let mut loot_table_seeds = [0; GROUP];
+            for (i, loot_table_seed) in loot_table_seeds.iter_mut().enumerate() {
+                let upper16 = (upper16 + passed + i as u32) & 0xFFFF;
+                *loot_table_seed = bt_loot_table_seed(lower48 | i64::from(upper16) << 48, pos, f.mc_version);
+            }
+            for (enough, loot_table_seed) in enough.iter_mut().zip(loot_table_seeds) {
+                *enough += i32::from(may_hold(loot_table_seed, &f.bt_loot));
+            }
+        }
+        if let Some(first) = enough.iter().position(|&n| n >= f.bt_minimum) {
+            return (passed + first as u32).min(most);
+        }
+        passed += GROUP as u32;
+    }
+    most
+}
+
 /// Keeps the treasures whose chest meets the loot requirements.
 pub fn buried_treasure_loot(
     seed: i64,
@@ -130,7 +194,11 @@ pub fn buried_treasure_loot(
     let mut first = None;
 
     info.buried_treasures.retain(|&pos| {
-        let loot = bt_roll_loot(bt_loot_table_seed(seed, pos, mc_version));
+        let loot_table_seed = bt_loot_table_seed(seed, pos, mc_version);
+        if !may_hold(loot_table_seed, required) {
+            return false;
+        }
+        let loot = bt_roll_loot(loot_table_seed);
         let enough = loot.iron >= required.iron
             && loot.gold >= required.gold
             && loot.tnt >= required.tnt
@@ -147,4 +215,49 @@ pub fn buried_treasure_loot(
         info.bt_loot = loot;
     }
     info.buried_treasures.len() as i32 >= bt_minimum
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn giving_up_early_never_drops_a_chest_with_the_loot() {
+        let (mut dropped, mut held) = (0, 0);
+        for i in 0..300_000i64 {
+            let seed = i.wrapping_mul(0x9E3779B97F4A7C15u64 as i64);
+            let loot = bt_roll_loot(seed);
+            assert!(may_hold(seed, &loot), "{seed}");
+            for (iron, gold, tnt, emerald, diamond) in [
+                (1, 0, 0, 0, 0),
+                (0, 1, 0, 0, 0),
+                (0, 0, 1, 0, 0),
+                (0, 0, 0, 1, 0),
+                (0, 0, 0, 0, 1),
+            ] {
+                let more = BtLoot {
+                    iron: loot.iron + iron,
+                    gold: loot.gold + gold,
+                    tnt: loot.tnt + tnt,
+                    emerald: loot.emerald + emerald,
+                    diamond: loot.diamond + diamond,
+                    food: 0,
+                };
+                assert!(!may_hold(seed, &more), "{seed}: {more:?}");
+            }
+            let some = BtLoot {
+                iron: 12,
+                diamond: 2,
+                ..Default::default()
+            };
+            let expected = loot.iron >= 12 && loot.diamond >= 2;
+            assert_eq!(may_hold(seed, &some), expected, "{seed}");
+            if expected {
+                held += 1;
+            } else {
+                dropped += 1;
+            }
+        }
+        assert!(held > 1000 && dropped > 1000, "{held} {dropped}");
+    }
 }
