@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex};
+use std::time::Instant;
 
 use eframe::egui;
 use goats::cubiomes::{self, mc, structure, Generator, Pos, Strongholds};
@@ -186,6 +187,7 @@ struct Queue {
 }
 
 struct Tile {
+    arrived: Instant,
     biomes: Vec<i32>,
     texture: Option<egui::TextureHandle>,
 }
@@ -197,6 +199,10 @@ pub struct MapView {
     /// The block in the middle of the view.
     center: egui::Vec2,
     blocks_per_point: f32,
+    /// The centre and zoom the view is moving to after a click on a button.
+    flight: Option<(egui::Vec2, f32)>,
+    /// Points per second the map still slides after a drag was let go.
+    glide: egui::Vec2,
     /// What the filters recorded: overworld, then nether.
     found: [Vec<Marker>; 2],
     spawn: Option<Pos>,
@@ -210,6 +216,7 @@ pub struct MapView {
     hidden: HashSet<Kind>,
     /// The marker clicked last, whose details are shown under the map.
     selected: Option<Marker>,
+    selected_at: Instant,
     /// The chests of a marker of a dimension (nether or not), kept while it stays selected.
     chests: Option<(Marker, bool, Chests)>,
     /// Where the details were drawn in the last frame, over the map.
@@ -339,6 +346,8 @@ impl MapView {
             nether: false,
             center: egui::Vec2::ZERO,
             blocks_per_point: 2.0,
+            flight: None,
+            glide: egui::Vec2::ZERO,
             found,
             spawn: None,
             strongholds: Vec::new(),
@@ -349,6 +358,7 @@ impl MapView {
             results,
             hidden: HashSet::new(),
             selected: None,
+            selected_at: Instant::now(),
             chests: None,
             details_rect: None,
             under_pointer: String::new(),
@@ -404,7 +414,14 @@ impl MapView {
             match done {
                 Done::Biomes(job, biomes) => {
                     self.requested.remove(&job);
-                    self.tiles.insert(job, Tile { biomes, texture: None });
+                    self.tiles.insert(
+                        job,
+                        Tile {
+                            arrived: Instant::now(),
+                            biomes,
+                            texture: None,
+                        },
+                    );
                 }
                 Done::Structures(job, markers) => {
                     self.requested.remove(&job);
@@ -550,6 +567,7 @@ impl MapView {
                 if self.nether != before {
                     // The marker belongs to the map that was left.
                     self.selected = None;
+                    (self.flight, self.glide) = (None, egui::Vec2::ZERO);
                     // The same place in the other dimension.
                     self.center = if self.nether {
                         self.center / 8.0
@@ -560,16 +578,16 @@ impl MapView {
                 ui.separator();
             }
             if ui.button("−").on_hover_text("Zoom out").clicked() {
-                self.blocks_per_point = (self.blocks_per_point * 2.0).clamp(*ZOOM.start(), *ZOOM.end());
+                self.zoom_by(2.0);
             }
             if ui.button("+").on_hover_text("Zoom in").clicked() {
-                self.blocks_per_point = (self.blocks_per_point / 2.0).clamp(*ZOOM.start(), *ZOOM.end());
+                self.zoom_by(0.5);
             }
             if ui.button("Spawn").on_hover_text("Go back to the world spawn").clicked() {
                 let spawn = self.spawn.unwrap_or_default();
                 let spawn = egui::vec2(spawn.x as f32, spawn.z as f32);
-                self.center = if self.nether { spawn / 8.0 } else { spawn };
-                self.blocks_per_point = 2.0;
+                self.glide = egui::Vec2::ZERO;
+                self.flight = Some((if self.nether { spawn / 8.0 } else { spawn }, 2.0));
             }
             let kinds: Vec<Kind> = Kind::ALL
                 .iter()
@@ -605,6 +623,35 @@ impl MapView {
         });
     }
 
+    fn zoom_by(&mut self, factor: f32) {
+        self.glide = egui::Vec2::ZERO;
+        let (center, zoom) = self.flight.unwrap_or((self.center, self.blocks_per_point));
+        self.flight = Some((center, (zoom * factor).clamp(*ZOOM.start(), *ZOOM.end())));
+    }
+
+    /// Moves the view one frame further along its flight or glide.
+    fn advance(&mut self, ctx: &egui::Context) {
+        let dt = ctx.input(|input| input.stable_dt).min(0.05);
+        if let Some((center, zoom)) = self.flight {
+            let step = 1.0 - (-14.0 * dt).exp();
+            self.center += (center - self.center) * step;
+            self.blocks_per_point *= (zoom / self.blocks_per_point).powf(step);
+            let near = (center - self.center).length() < 0.5 * zoom && (zoom / self.blocks_per_point).ln().abs() < 0.01;
+            if near {
+                (self.center, self.blocks_per_point) = (center, zoom);
+                self.flight = None;
+            }
+            ctx.request_repaint();
+        } else if self.glide != egui::Vec2::ZERO {
+            self.center -= self.glide * dt * self.blocks_per_point;
+            self.glide *= (-7.0 * dt).exp();
+            if self.glide.length() < 15.0 {
+                self.glide = egui::Vec2::ZERO;
+            }
+            ctx.request_repaint();
+        }
+    }
+
     pub fn mc_version(&self) -> i32 {
         self.mc_version
     }
@@ -629,6 +676,13 @@ impl MapView {
         };
         let response = response.on_hover_cursor(cursor);
 
+        if response.is_pointer_button_down_on() {
+            (self.flight, self.glide) = (None, egui::Vec2::ZERO);
+        }
+        if response.drag_stopped() {
+            self.glide = ui.input(|input| input.pointer.velocity());
+        }
+        self.advance(ui.ctx());
         if response.dragged() {
             self.center -= response.drag_delta() * self.blocks_per_point;
         }
@@ -641,6 +695,7 @@ impl MapView {
             let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
             let factor = pinch * (scroll * 0.006).exp();
             if factor != 1.0 {
+                (self.flight, self.glide) = (None, egui::Vec2::ZERO);
                 let before = self.blocks_per_point;
                 self.blocks_per_point = (before / factor).clamp(*ZOOM.start(), *ZOOM.end());
                 // The block under the pointer stays under it.
@@ -686,6 +741,11 @@ impl MapView {
             if tile.biomes.is_empty() {
                 continue;
             }
+            // New tiles fade in over what was there.
+            let shown = (tile.arrived.elapsed().as_secs_f32() / 0.18).min(1.0);
+            if shown < 1.0 {
+                ui.ctx().request_repaint();
+            }
             let texture = tile.texture.get_or_insert_with(|| {
                 let mut rgb = vec![0u8; tile.biomes.len() * 3];
                 for (pixel, &id) in rgb.chunks_exact_mut(3).zip(&tile.biomes) {
@@ -703,7 +763,7 @@ impl MapView {
                 texture.id(),
                 egui::Rect::from_min_max(min, max),
                 uv,
-                egui::Color32::WHITE,
+                egui::Color32::WHITE.gamma_multiply(shown),
             );
         }
 
@@ -735,7 +795,10 @@ impl MapView {
             }
         }
         if response.clicked() {
-            self.selected = hovered.map(|(_, marker)| marker);
+            let clicked = hovered.map(|(_, marker)| marker);
+            if clicked != self.selected {
+                (self.selected, self.selected_at) = (clicked, Instant::now());
+            }
         }
         if let Some((_, marker)) = hovered {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -864,6 +927,11 @@ impl MapView {
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
         ui.set_clip_rect(map);
+        let shown = (self.selected_at.elapsed().as_secs_f32() / 0.12).min(1.0);
+        if shown < 1.0 {
+            ui.set_opacity(shown);
+            ui.ctx().request_repaint();
+        }
         let card = super::shell::floating().show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
             ui.set_width(ui.available_width());
